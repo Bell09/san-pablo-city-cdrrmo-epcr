@@ -413,6 +413,17 @@ export async function fetchAudit(): Promise<AuditEvent[]> {
   return (data ?? []) as AuditEvent[];
 }
 
+/**
+ * Preview of the control number the next saved record will receive (public.next_control_no()).
+ * Read-only: it does not consume a number. Postgres still assigns the real one on insert,
+ * so this can differ only if someone else saves at the same moment. Returns null on any failure.
+ */
+export async function fetchNextControlNo(): Promise<number | null> {
+  const { data, error } = await supabase.rpc("next_control_no");
+  if (error || typeof data !== "number") return null;
+  return data;
+}
+
 export async function fetchReportStats(period: ReportPeriod): Promise<ReportStats> {
   const { data, error } = await supabase.rpc("report_stats", { p_period: period });
   if (error) fail("Failed to load report statistics", error);

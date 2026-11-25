@@ -23,6 +23,7 @@ import { uid, diffEpcr } from "./utils/epcr";
 import { supabase } from "./lib/supabase";
 import {
   fetchRecords,
+  fetchNextControlNo,
   createRecord,
   updateRecord,
   setRecordStatus,
@@ -211,12 +212,17 @@ export default function App() {
   // RLS already scopes records: administrators receive everything, responders only their own.
   const visibleRecords = records;
 
-  // Preview of the next control number; Postgres assigns the real one on insert
-  // (epcr_control_no_seq starts at 1281, matching the prototype's 1280 floor).
-  const nextControlNo = useMemo(
-    () => records.reduce((m, r) => Math.max(m, r.controlNo), 1280) + 1,
-    [records]
-  );
+  // Preview of the next control number. Asked of the database (it knows the true sequence value,
+  // including records this user cannot see); Postgres still assigns the real number on insert.
+  const [nextControlNo, setNextControlNo] = useState<number | null>(null);
+  useEffect(() => {
+    if (!me || screen !== "dashboard") return;
+    let alive = true;
+    fetchNextControlNo().then((n) => alive && setNextControlNo(n));
+    return () => {
+      alive = false;
+    };
+  }, [me?.id, screen, records.length]);
 
   const selectedRecord = records.find((r) => r.id === selectedId) ?? null;
 

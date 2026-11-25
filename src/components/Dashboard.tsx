@@ -43,7 +43,7 @@ export function Dashboard({
   records: EpcrRecord[];
   allRecords: EpcrRecord[];
   user: UserAccount;
-  nextControlNo: number;
+  nextControlNo: number | null;
   onNavigateToRecords?: (filters: {
     category?: string;
     status?: string;
@@ -140,7 +140,7 @@ export function Dashboard({
             <span className="hidden sm:inline">Updated {lastUpdated ? fmtStamp(lastUpdated) : "—"}</span>
           </div>
           <div className="eq-data text-[12px] font-semibold tracking-wide" style={{ color: C.textFaint }}>
-            NEXT CONTROL NO. <span style={{ color: C.brand }}>#{nextControlNo}</span>
+            NEXT CONTROL NO. <span style={{ color: C.brand }}>{nextControlNo === null ? "—" : `#${nextControlNo}`}</span>
           </div>
         </div>
 
