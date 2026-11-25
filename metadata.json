@@ -1,0 +1,6 @@
+{
+  "name": "San Pablo City CDRRMO EPCR",
+  "description": "Web-Based Emergency Patient Care Report Digitization and Management System for San Pablo City CDRRMO",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

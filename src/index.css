@@ -1,0 +1,348 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    margin: 0;
+    transition: background-color 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s ease;
+    font-family: 'DM Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.eq-display {
+  font-family: 'DM Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: -0.011em;
+}
+
+.eq-data {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.eq-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.eq-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.eq-scroll::-webkit-scrollbar-thumb {
+  background: rgba(61, 92, 30, 0.25);
+  border-radius: 99px;
+  transition: background 0.2s ease;
+}
+
+.eq-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(61, 92, 30, 0.45);
+}
+
+/* Selection Highlight */
+::selection {
+  background-color: rgba(61, 107, 30, 0.18);
+  color: inherit;
+}
+::-moz-selection {
+  background-color: rgba(61, 107, 30, 0.18);
+  color: inherit;
+}
+.dark ::selection {
+  background-color: rgba(56, 189, 248, 0.30);
+  color: #ffffff;
+}
+.dark ::-moz-selection {
+  background-color: rgba(56, 189, 248, 0.30);
+  color: #ffffff;
+}
+
+button,
+.eq-btn,
+.eq-stat-tile,
+.eq-nav-item {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.eq-focus:focus-visible {
+  outline: 2px solid #3d6b1e;
+  outline-offset: 2px;
+}
+
+.dark .eq-focus:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* Card Styling & Hover */
+.eq-card {
+  border: 1.5px solid rgba(45, 75, 25, 0.22);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(40, 60, 20, 0.05), 0 4px 16px rgba(40, 60, 20, 0.06);
+  transition: box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.eq-card-lift {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
+}
+
+.eq-card-lift:hover {
+  transform: translateY(-2.5px);
+  box-shadow: 0 10px 28px rgba(40, 60, 20, 0.12);
+  border-color: rgba(50, 85, 25, 0.45);
+}
+
+.dark .eq-card {
+  background-color: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.dark .eq-card-lift:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+/* Form Inputs */
+.eq-input {
+  background-color: #ffffff;
+  border: 1.5px solid #557740 !important;
+  border-radius: 10px;
+  color: #152110;
+  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, transform 0.15s ease;
+}
+
+.eq-input:hover {
+  border-color: #385923 !important;
+}
+
+.eq-input:focus {
+  border-color: #275213 !important;
+  outline: none;
+  box-shadow: 0 0 0 3.5px rgba(45, 85, 20, 0.28);
+}
+
+.eq-input:disabled {
+  background-color: rgba(61, 92, 30, 0.05);
+  border-color: #8aa676 !important;
+  opacity: 0.85;
+}
+
+.dark .eq-input {
+  background-color: #1e293b !important;
+  border: 1.5px solid #334155 !important;
+  color: #f8fafc !important;
+}
+
+.dark .eq-input::placeholder {
+  color: #64748b !important;
+}
+
+.dark .eq-input:hover {
+  border-color: #475569 !important;
+}
+
+.dark .eq-input:focus {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3.5px rgba(56, 189, 248, 0.22) !important;
+  background-color: #0f172a !important;
+}
+
+.dark .eq-input:disabled {
+  background-color: rgba(255, 255, 255, 0.03) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: #64748b !important;
+}
+
+.dark .eq-date-pill {
+  color-scheme: dark;
+}
+
+.dark .eq-date-pill::-webkit-calendar-picker-indicator {
+  filter: brightness(0) invert(1);
+  cursor: pointer;
+}
+
+.eq-narrative-white,
+.dark .eq-narrative-white,
+.dark .eq-narrative-white:focus {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+
+.dark .eq-narrative-white {
+  border-color: #cbd5e1 !important;
+}
+
+.dark .eq-narrative-white:focus {
+  border-color: #38bdf8 !important;
+}
+
+.dark .eq-toast-msg {
+  color: #ffffff;
+}
+
+/* Animations */
+@keyframes eq-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes eq-fade-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes eq-scale-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes eq-slide-right {
+  0% {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes eq-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes eq-pulse-gentle {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.04); opacity: 0.85; }
+}
+
+.eq-enter {
+  animation: eq-fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.eq-enter-slow {
+  animation: eq-fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.eq-enter-scale {
+  animation: eq-scale-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.eq-enter-slide {
+  animation: eq-slide-right 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.eq-toast-anim {
+  animation: eq-toast-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.eq-stagger > *:nth-child(1) { animation-delay: 0.03s; }
+.eq-stagger > *:nth-child(2) { animation-delay: 0.07s; }
+.eq-stagger > *:nth-child(3) { animation-delay: 0.11s; }
+.eq-stagger > *:nth-child(4) { animation-delay: 0.15s; }
+.eq-stagger > *:nth-child(5) { animation-delay: 0.19s; }
+.eq-stagger > * {
+  animation: eq-fade-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Button & Interactive micro-interactions */
+.eq-btn {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease, box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, border-color 0.2s ease;
+  will-change: transform;
+}
+.eq-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+}
+.eq-btn:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.98);
+}
+
+.eq-nav-item {
+  transition: background-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
+}
+.eq-nav-item:hover {
+  transform: translateX(3px);
+}
+
+.eq-stat-tile {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+.eq-stat-tile:hover {
+  transform: translateY(-3.5px);
+}
+
+.eq-row {
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+
+.eq-step-dot {
+  transition: background-color 0.25s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+.eq-step-dot.active {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 4px rgba(61, 107, 30, 0.22);
+}
+
+.eq-progress-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(61, 92, 30, 0.12);
+  overflow: hidden;
+}
+.eq-progress-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: #3d6b1e;
+  transition: width 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.eq-glass {
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+}
+
+.eq-glow-brand {
+  box-shadow: 0 4px 18px rgba(60, 100, 30, 0.28);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+.eq-glow-brand:hover:not(:disabled) {
+  box-shadow: 0 8px 24px rgba(60, 100, 30, 0.36);
+  transform: translateY(-1.5px);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  main {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  body {
+    background: #fff !important;
+  }
+}
