@@ -156,6 +156,8 @@ export function RecordDetail({
                   <div className="space-y-1">
                     <Row label="Incident Number" value={r.id} mono />
                     <Row label="Control Number" value={`#${r.controlNo}`} mono />
+                    <Row label="Incident Date" value={fmtDate(r.date)} />
+                    <Row label="Record Timestamp" value={fmtStamp(r.createdAt)} mono />
                     <Row label="Category" value={r.category} />
                     <Row label="Barangay" value={r.barangay} />
                     <Row label="Location / Landmark" value={r.location} />
@@ -435,6 +437,9 @@ export function RecordDetail({
                 {r.ownerName}
               </p>
               <p className="eq-display text-[11.5px] mt-1" style={{ color: C.textFaint }}>
+                Created {fmtStamp(r.createdAt)}
+              </p>
+              <p className="eq-display text-[11.5px] mt-0.5" style={{ color: C.textFaint }}>
                 Last updated by {r.lastEditedBy} · {fmtStamp(r.lastEditedAt)}
               </p>
             </div>

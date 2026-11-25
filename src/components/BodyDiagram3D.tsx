@@ -341,8 +341,8 @@ export function BodyDiagram3D({
         controls.update();
         if (leftLabelRef.current && rightLabelRef.current) {
           const facingFront = camera.position.z >= 0;
-          leftLabelRef.current.textContent = facingFront ? "Textured" : "High-Res";
-          rightLabelRef.current.textContent = facingFront ? "High-Res" : "Textured";
+          leftLabelRef.current.textContent = facingFront ? "Textured" : "Plain";
+          rightLabelRef.current.textContent = facingFront ? "Plain" : "Textured";
         }
         renderer.render(scene, camera);
 
@@ -644,7 +644,7 @@ export function BodyDiagram3D({
 
   const handleModelChange = (label: string) => {
     const next: ModelMode =
-      label === "Textured" ? "textured" : label === "High-Res" ? "highres" : "both";
+      label === "Textured" ? "textured" : label === "Plain" ? "highres" : "both";
     setModelMode(next);
     snapCameraRef.current?.(side, next);
   };
@@ -666,13 +666,13 @@ export function BodyDiagram3D({
             onChange={(v) => handleSideChange(v === "Front" ? "front" : "back")}
           />
           <Segmented
-            options={["Both", "Textured", "High-Res"]}
+            options={["Both", "Textured", "Plain"]}
             value={
               modelMode === "both"
                 ? "Both"
                 : modelMode === "textured"
                 ? "Textured"
-                : "High-Res"
+                : "Plain"
             }
             onChange={handleModelChange}
           />
@@ -741,14 +741,14 @@ export function BodyDiagram3D({
               className="eq-data text-[9.5px] uppercase tracking-wider font-semibold"
               style={{ color: C.textFaint }}
             >
-              {side === "front" ? "Textured" : "High-Res"}
+              {side === "front" ? "Textured" : "Plain"}
             </span>
             <span
               ref={rightLabelRef}
               className="eq-data text-[9.5px] uppercase tracking-wider font-semibold"
               style={{ color: C.textFaint }}
             >
-              {side === "front" ? "High-Res" : "Textured"}
+              {side === "front" ? "Plain" : "Textured"}
             </span>
           </div>
         )}

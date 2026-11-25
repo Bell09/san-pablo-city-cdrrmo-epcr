@@ -12,7 +12,8 @@ import {
   diffEpcr,
   blankEpcr,
   initials,
-  buildSeedRecords
+  buildSeedRecords,
+  fmtStamp
 } from './epcr';
 import { UserAccount, EpcrRecord } from '../types/epcr';
 
@@ -155,5 +156,17 @@ test('category filter counts match dashboard stats: 2 Fire Incidents, 6 Road Cra
 
   const drafts = seeds.filter((r) => r.status === 'Draft');
   assert.equal(drafts.length, 1);
+});
+
+test('fmtStamp formats record timestamps with date and time', () => {
+  const formatted = fmtStamp('2026-11-24T09:30:00.000Z');
+  assert.match(formatted, /Nov/);
+  assert.match(formatted, /2026/);
+  assert.match(formatted, /:/);
+  assert.equal(fmtStamp(''), '—');
+
+  const draft = blankEpcr({ name: 'Jonalyn Manalo', email: 'j@cdrrmo.gov.ph' }, 200);
+  assert.ok(!Number.isNaN(Date.parse(draft.createdAt)));
+  assert.ok(!Number.isNaN(Date.parse(draft.lastEditedAt)));
 });
 

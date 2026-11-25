@@ -211,6 +211,13 @@ export default function App() {
   // RLS already scopes records: administrators receive everything, responders only their own.
   const visibleRecords = records;
 
+  // Preview of the next control number; Postgres assigns the real one on insert
+  // (epcr_control_no_seq starts at 1281, matching the prototype's 1280 floor).
+  const nextControlNo = useMemo(
+    () => records.reduce((m, r) => Math.max(m, r.controlNo), 1280) + 1,
+    [records]
+  );
+
   const selectedRecord = records.find((r) => r.id === selectedId) ?? null;
 
   const [recordsFilters, setRecordsFilters] = useState<{
@@ -427,6 +434,7 @@ export default function App() {
                     records={visibleRecords}
                     allRecords={records}
                     user={me}
+                    nextControlNo={nextControlNo}
                     onNavigateToRecords={navigateToRecords}
                   />
                 )}

@@ -21,7 +21,7 @@ import {
 import { useColors } from "./ThemeContext";
 import { EpcrRecord, UserAccount } from "../types/epcr";
 import { CATEGORIES } from "../constants/cdrrmo";
-import { fmtDate, initials, canEditRecord, canManageRecord } from "../utils/epcr";
+import { fmtDate, fmtStamp, initials, canEditRecord, canManageRecord } from "../utils/epcr";
 import { TopBar } from "./Shell";
 import {
   PrimaryButton,
@@ -119,7 +119,7 @@ export function RecordsScreen({
         case "name":
           return r.name.toLowerCase();
         case "date":
-          return r.date + String(r.controlNo).padStart(6, "0");
+          return (r.lastEditedAt || r.createdAt || r.date) + String(r.controlNo).padStart(6, "0");
         default:
           return (r as unknown as Record<string, string | number>)[sort.key];
       }
@@ -141,7 +141,7 @@ export function RecordsScreen({
     { label: "Patient", key: "name" },
     { label: "Barangay", key: "barangay" },
     { label: "Category", key: "category" },
-    { label: "Date", key: "date" },
+    { label: "Timestamp", key: "date" },
     { label: "Severity", key: "severity" },
     { label: "Status", key: "status" },
     { label: "Actions" },
@@ -428,8 +428,17 @@ export function RecordsScreen({
                           <td className="py-3.5 px-4 eq-display text-[13px]" style={{ color: C.textSoft }}>
                             {r.category}
                           </td>
-                          <td className="py-3.5 px-4 eq-data text-[12px]" style={{ color: C.textFaint }}>
-                            {fmtDate(r.date)}
+                          <td
+                            className="py-3.5 px-4 eq-data text-[12px] whitespace-nowrap"
+                            style={{ color: C.textFaint }}
+                            title={`Incident: ${fmtDate(r.date)} · Created: ${fmtStamp(r.createdAt)} · Updated: ${fmtStamp(r.lastEditedAt)}`}
+                          >
+                            <div>{fmtStamp(r.lastEditedAt || r.createdAt || r.date)}</div>
+                            {r.lastEditedAt && r.createdAt && r.lastEditedAt !== r.createdAt && (
+                              <div className="text-[10.5px] opacity-75 mt-0.5">
+                                Created {fmtStamp(r.createdAt)}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3.5 px-4">
                             <Badge tone={severityTone(r.severity)}>{r.severity}</Badge>

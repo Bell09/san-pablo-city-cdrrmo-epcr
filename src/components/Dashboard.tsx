@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { useColors } from "./ThemeContext";
 import { EpcrRecord, UserAccount } from "../types/epcr";
-import { fmtDate, fmtStamp, initials, isoDaysAgo, canEditRecord } from "../utils/epcr";
+import { fmtStamp, initials, isoDaysAgo, canEditRecord } from "../utils/epcr";
 import { TopBar } from "./Shell";
 import { Segmented, PrimaryButton, Badge, SectionCard, severityTone, statusTone } from "./Primitives";
 
@@ -34,6 +34,7 @@ export function Dashboard({
   records,
   allRecords,
   user,
+  nextControlNo,
   onNavigateToRecords,
 }: {
   setScreen: (s: string) => void;
@@ -42,6 +43,7 @@ export function Dashboard({
   records: EpcrRecord[];
   allRecords: EpcrRecord[];
   user: UserAccount;
+  nextControlNo: number;
   onNavigateToRecords?: (filters: {
     category?: string;
     status?: string;
@@ -136,6 +138,9 @@ export function Dashboard({
             </span>
             <span className="hidden sm:inline">·</span>
             <span className="hidden sm:inline">Updated {lastUpdated ? fmtStamp(lastUpdated) : "—"}</span>
+          </div>
+          <div className="eq-data text-[12px] font-semibold tracking-wide" style={{ color: C.textFaint }}>
+            NEXT CONTROL NO. <span style={{ color: C.brand }}>#{nextControlNo}</span>
           </div>
         </div>
 
@@ -376,7 +381,7 @@ export function Dashboard({
                             {r.name || "Unnamed patient"}
                           </div>
                           <div className="eq-data text-[11px] mt-0.5" style={{ color: C.textFaint }}>
-                            {r.id} · {r.barangay || "San Pablo City"} · {fmtDate(r.date)}
+                            {r.id} · {r.barangay || "San Pablo City"} · {fmtStamp(r.lastEditedAt || r.createdAt)}
                           </div>
                         </div>
                       </div>
