@@ -10,6 +10,7 @@ import { useToast } from "./components/Primitives";
 import { Shell } from "./components/Shell";
 import { LoginScreen } from "./components/LoginScreen";
 import { ChangePasswordScreen } from "./components/ChangePasswordScreen";
+import { ConfirmDeleteDialog } from "./components/ConfirmDeleteDialog";
 import { Dashboard } from "./components/Dashboard";
 import { EpcrForm } from "./components/EpcrForm";
 import { RecordDetail } from "./components/RecordDetail";
@@ -27,6 +28,7 @@ import {
   createRecord,
   updateRecord,
   setRecordStatus,
+  deleteRecord,
   fetchMyProfile,
   fetchUsers,
   fetchAudit,
@@ -57,6 +59,8 @@ export default function App() {
   const [screen, setScreen] = useState("dashboard");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const savingRef = useRef(false);
+  const [pendingDelete, setPendingDelete] = useState<EpcrRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const themeValue = useMemo(() => ({ isDark, toggle: () => setIsDark((d) => !d) }), [isDark]);
   const { show: toast, ToastContainer } = useToast();
@@ -298,6 +302,27 @@ export default function App() {
     }
   };
 
+  const confirmDelete = async () => {
+    const r = pendingDelete;
+    if (!r || !me || me.role !== "Administrator" || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteRecord(r);
+      setRecords((prev) => prev.filter((x) => x.id !== r.id));
+      if (selectedId === r.id) {
+        setSelectedId(null);
+        setScreen("records");
+      }
+      void refreshAudit();
+      toast(`${r.id} deleted permanently.`, "info");
+      setPendingDelete(null);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not delete the record.", "warn");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const handleSave = async (form: EpcrRecord, mode: "draft" | "submit" | "edit") => {
     if (!me || savingRef.current) return;
     const now = new Date().toISOString();
@@ -362,6 +387,7 @@ export default function App() {
     openRecord,
     editRecord,
     setArchived,
+    onDelete: me?.role === "Administrator" ? (r: EpcrRecord) => setPendingDelete(r) : undefined,
   };
 
   const active = me && screen === "users" && me.role !== "Administrator" ? "dashboard" : screen;
@@ -515,12 +541,21 @@ export default function App() {
                     onBack={() => setScreen("records")}
                     onEdit={() => editRecord(selectedRecord)}
                     onArchive={(a) => setArchived(selectedRecord, a)}
+                    onDelete={me.role === "Administrator" ? () => setPendingDelete(selectedRecord) : undefined}
                     toast={toast}
                   />
                 )}
               </motion.div>
             </AnimatePresence>
           </Shell>
+          {pendingDelete && (
+            <ConfirmDeleteDialog
+              record={pendingDelete}
+              busy={deleting}
+              onConfirm={() => void confirmDelete()}
+              onCancel={() => setPendingDelete(null)}
+            />
+          )}
           <ToastContainer />
         </>
       )}
