@@ -4,22 +4,42 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { User, Lock, Clock, AlertTriangle, Mail, Ambulance, Flame, Siren, Check } from "lucide-react";
+import { User, Lock, Clock, AlertTriangle, Mail, Check, Ambulance, Flame, Siren } from "lucide-react";
 import { useColors } from "./ThemeContext";
 import { CDRRMO_LOGO, MAX_ATTEMPTS, LOCK_SECONDS } from "../constants/cdrrmo";
 import { signIn, requestPasswordReset } from "../api/client";
+import { supabase } from "../lib/supabase";
 import { UserAccount } from "../types/epcr";
 import { Field, TextInput, PrimaryButton } from "./Primitives";
 
 export function LoginScreen({
   onLogin,
   notice,
-  board,
 }: {
   onLogin: (u: UserAccount) => void;
   notice?: string;
-  board: { crash: number; fire: number; medical: number };
+  /** Legacy props from the pre-Supabase version; ignored. The board now loads its own numbers. */
+  users?: unknown;
+  board?: unknown;
 }) {
+  // Public aggregate counts (public.board_stats): three totals only, no patient or record data.
+  const [board30, setBoard30] = useState<{ crash: number; fire: number; medical: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const { data, error } = await supabase.rpc("board_stats");
+      if (!alive || error || !data) return;
+      const d = data as { crash?: number; fire?: number; medical?: number };
+      setBoard30({ crash: d.crash ?? 0, fire: d.fire ?? 0, medical: d.medical ?? 0 });
+    };
+    void load();
+    const t = setInterval(load, 60000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+
   const { C, G, isDark } = useColors();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -134,40 +154,37 @@ export function LoginScreen({
           </div>
         </div>
 
-        <div className="relative space-y-6 max-w-lg">
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 bg-emerald-400" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-              </span>
-              <p className="eq-data text-[11px] tracking-[0.18em] uppercase font-semibold text-emerald-200/80">
-                EOC Operations Board (30 Days)
-              </p>
-            </div>
-            <div className="grid grid-cols-3 gap-3.5 max-w-lg eq-stagger">
-              {[
-                { label: "Road Crash", value: board.crash, Icon: Ambulance, grad: "linear-gradient(135deg, #f59e0b, #d97706)" },
-                { label: "Fire Incident", value: board.fire, Icon: Flame, grad: "linear-gradient(135deg, #ef4444, #b91c1c)" },
-                { label: "Medical Aid", value: board.medical, Icon: Siren, grad: "linear-gradient(135deg, #22c55e, #15803d)" },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-2xl p-4 transition-all duration-300"
-                  style={{
-                    background: "linear-gradient(160deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.04) 100%)",
-                    border: "1px solid rgba(255,255,255,0.14)",
-                    backdropFilter: "blur(12px)",
-                  }}
-                >
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl mb-2.5" style={{ background: item.grad }}>
-                    <item.Icon size={16} color="#fff" />
-                  </span>
-                  <div className="eq-data font-bold text-white text-[32px] leading-none">{item.value}</div>
-                  <div className="eq-display text-[12px] font-medium text-emerald-100/75 mt-1">{item.label}</div>
+        <div className="relative max-w-xl">
+          <div className="flex items-center gap-2.5 mb-4">
+            <span className="h-2 w-2 rounded-full" style={{ background: "#2ee59d", boxShadow: "0 0 10px #2ee59d" }} />
+            <span className="eq-data text-[11.5px] font-bold uppercase tracking-[0.18em]" style={{ color: "#7ee8b8" }}>
+              EOC Operations Board (30 Days)
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-3.5">
+            {[
+              { key: "crash" as const, label: "Road Crash", Icon: Ambulance, grad: "linear-gradient(135deg,#f5a524,#e07b00)" },
+              { key: "fire" as const, label: "Fire Incident", Icon: Flame, grad: "linear-gradient(135deg,#f0524f,#c92a2a)" },
+              { key: "medical" as const, label: "Medical Aid", Icon: Siren, grad: "linear-gradient(135deg,#2fbf71,#1b8f4f)" },
+            ].map((c) => (
+              <div
+                key={c.key}
+                className="rounded-2xl p-4"
+                style={{
+                  background: "linear-gradient(160deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.04) 100%)",
+                  border: "1px solid rgba(255,255,255,0.14)",
+                  backdropFilter: "blur(12px)",
+                }}
+              >
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: c.grad }}>
+                  <c.Icon size={18} color="#fff" />
+                </span>
+                <div className="eq-data mt-3 text-[38px] font-extrabold leading-none text-white" aria-live="polite">
+                  {board30 ? board30[c.key] : "—"}
                 </div>
-              ))}
-            </div>
+                <div className="eq-display mt-2 text-[12.5px] text-emerald-100/75">{c.label}</div>
+              </div>
+            ))}
           </div>
         </div>
 
