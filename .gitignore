@@ -6,6 +6,5 @@
 .env*
 !.env.example
 !.env.local
-!.env.gemini
 node_modules/
 .cdrrmo/
