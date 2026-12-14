@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo, useEffect } from "react";
-import { Trash2,
+import {
   FilePlus2,
   Search as SearchIcon,
   X,
@@ -43,9 +43,9 @@ export function RecordsScreen({
   openRecord,
   editRecord,
   setArchived,
-  onDelete,
   initialFilters,
   onClearInitialFilters,
+  embedded = false,
 }: {
   records: EpcrRecord[];
   user: UserAccount;
@@ -53,8 +53,6 @@ export function RecordsScreen({
   openRecord: (r: EpcrRecord) => void;
   editRecord: (r: EpcrRecord) => void;
   setArchived: (r: EpcrRecord, archived: boolean) => void;
-  /** Administrators only; omit to hide the delete action. */
-  onDelete?: (r: EpcrRecord) => void;
   initialFilters?: {
     category?: string;
     status?: string;
@@ -62,6 +60,7 @@ export function RecordsScreen({
     search?: string;
   };
   onClearInitialFilters?: () => void;
+  embedded?: boolean;
 }) {
   const { C, G, isDark } = useColors();
   const [filterSeverity, setFilterSeverity] = useState(initialFilters?.severity ?? "All");
@@ -152,28 +151,30 @@ export function RecordsScreen({
 
   return (
     <div>
-      <TopBar
-        eyebrow={
-          filterCategory !== "All"
-            ? `Patient Records Management · Filtered by ${filterCategory}`
-            : filterStatus === "Draft"
-            ? "Patient Records Management · Filtered by Drafts"
-            : filterSeverity !== "All"
-            ? `Patient Records Management · Filtered by ${filterSeverity} Severity`
-            : "Patient Records Management"
-        }
-        title="EPCR Registry"
-        right={
-          <PrimaryButton icon={FilePlus2} onClick={onNew}>
-            New EPCR
-          </PrimaryButton>
-        }
-      />
+      {!embedded && (
+        <TopBar
+          eyebrow={
+            filterCategory !== "All"
+              ? `Patient Records Management · Filtered by ${filterCategory}`
+              : filterStatus === "Draft"
+              ? "Patient Records Management · Filtered by Drafts"
+              : filterSeverity !== "All"
+              ? `Patient Records Management · Filtered by ${filterSeverity} Severity`
+              : "Patient Records Management"
+          }
+          title="EPCR Registry"
+          right={
+            <PrimaryButton icon={FilePlus2} onClick={onNew}>
+              New EPCR
+            </PrimaryButton>
+          }
+        />
+      )}
 
-      <div className="p-8 space-y-4 eq-enter">
+      <div className={embedded ? "p-4 sm:p-5 space-y-4" : "p-4 sm:p-6 lg:p-8 space-y-4 eq-enter"}>
         {/* Filters bar */}
-        <div className="eq-card px-5 py-4 flex items-center gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-[200px] max-w-[280px]">
+        <div className="eq-card p-3.5 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center gap-3">
+          <div className="relative w-full lg:flex-1 lg:min-w-[200px] lg:max-w-[280px]">
             <SearchIcon size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: C.textFaint }} />
             <TextInput
               value={search}
@@ -186,65 +187,69 @@ export function RecordsScreen({
             />
           </div>
 
-          <div className="w-40">
-            <SelectInput
-              value={filterSeverity}
-              onChange={(e) => {
-                setFilterSeverity(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="All">All Severities</option>
-              <option value="Stable">Stable</option>
-              <option value="Unstable">Unstable</option>
-              <option value="Critical">Critical</option>
-            </SelectInput>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
+            <div className="w-full sm:w-40">
+              <SelectInput
+                value={filterSeverity}
+                onChange={(e) => {
+                  setFilterSeverity(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="All">All Severities</option>
+                <option value="Stable">Stable</option>
+                <option value="Unstable">Unstable</option>
+                <option value="Critical">Critical</option>
+              </SelectInput>
+            </div>
+
+            <div className="w-full sm:w-40">
+              <SelectInput
+                value={filterStatus}
+                onChange={(e) => {
+                  setFilterStatus(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="Active">Active Records</option>
+                <option value="Draft">Drafts</option>
+                <option value="Submitted">Submitted</option>
+                <option value="Archived">Archived</option>
+                <option value="All">All Statuses</option>
+              </SelectInput>
+            </div>
+
+            <div className="col-span-2 sm:w-48">
+              <SelectInput
+                value={filterCategory}
+                onChange={(e) => {
+                  setFilterCategory(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="All">All Categories</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </SelectInput>
+            </div>
           </div>
 
-          <div className="w-40">
-            <SelectInput
-              value={filterStatus}
-              onChange={(e) => {
-                setFilterStatus(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="Active">Active Records</option>
-              <option value="Draft">Drafts</option>
-              <option value="Submitted">Submitted</option>
-              <option value="Archived">Archived</option>
-              <option value="All">All Statuses</option>
-            </SelectInput>
+          <div className="flex items-center justify-between lg:justify-end gap-3 lg:ml-auto">
+            {hasFilters && (
+              <button
+                onClick={handleResetFilters}
+                className="eq-display eq-focus text-[12.5px] font-semibold flex items-center gap-1 cursor-pointer min-h-[32px]"
+                style={{ color: C.critical }}
+              >
+                <X size={13} /> Clear
+              </button>
+            )}
+
+            <span className="ml-auto eq-data text-[12px] font-medium" style={{ color: C.textFaint }}>
+              {filtered.length} record{filtered.length !== 1 ? "s" : ""}
+            </span>
           </div>
-
-          <div className="w-48">
-            <SelectInput
-              value={filterCategory}
-              onChange={(e) => {
-                setFilterCategory(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="All">All Categories</option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </SelectInput>
-          </div>
-
-          {hasFilters && (
-            <button
-              onClick={handleResetFilters}
-              className="eq-display eq-focus text-[12.5px] font-semibold flex items-center gap-1 cursor-pointer"
-              style={{ color: C.critical }}
-            >
-              <X size={13} /> Clear
-            </button>
-          )}
-
-          <span className="ml-auto eq-data text-[12px] font-medium" style={{ color: C.textFaint }}>
-            {filtered.length} record{filtered.length !== 1 ? "s" : ""}
-          </span>
         </div>
 
         {/* Active Filter Chips Strip */}
@@ -358,11 +363,94 @@ export function RecordsScreen({
           </div>
         )}
 
-        {/* Records table */}
+        {/* Records table (desktop) & card list (mobile) */}
         <SectionCard noPad>
           {filtered.length > 0 ? (
             <div>
-              <div className="overflow-x-auto eq-scroll">
+              {/* Mobile card layout */}
+              <div className="md:hidden">
+                {slice.map((r, idx) => {
+                  const editable = canEditRecord(r, user);
+                  const manage = canManageRecord(r, user);
+                  return (
+                    <div
+                      key={r.id}
+                      onClick={() => openRecord(r)}
+                      className="p-4 space-y-3 cursor-pointer transition-colors active:bg-black/[0.03]"
+                      style={{
+                        borderBottom: idx < slice.length - 1 ? `1px solid ${C.line}` : "none",
+                        opacity: r.status === "Archived" ? 0.78 : 1,
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="eq-data text-[12.5px] font-bold" style={{ color: C.brand }}>
+                          {r.id}
+                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                          <Badge tone={severityTone(r.severity)}>{r.severity}</Badge>
+                          <Badge tone={statusTone(r.status)}>{r.status}</Badge>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold text-white shadow-sm"
+                          style={{ background: G.brand }}
+                        >
+                          {initials(r.name || "?")}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="eq-display text-[14px] font-semibold truncate" style={{ color: C.text }}>
+                            {r.name || "Unnamed patient"}
+                          </div>
+                          <div className="eq-display text-[12px] truncate" style={{ color: C.textSoft }}>
+                            {r.category} · {r.barangay || "San Pablo City"}
+                          </div>
+                          <div className="eq-data text-[11px] mt-0.5 truncate" style={{ color: C.textFaint }}>
+                            {fmtStamp(r.lastEditedAt || r.createdAt || r.date)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => openRecord(r)}
+                          className="eq-focus eq-btn flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] rounded-xl px-3 text-[12.5px] font-semibold cursor-pointer"
+                          style={{ background: G.brandSoft, color: C.text }}
+                        >
+                          <Eye size={14} /> View
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!editable}
+                          onClick={() => editRecord(r)}
+                          className="eq-focus eq-btn flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] rounded-xl px-3 text-[12.5px] font-semibold disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          style={{ background: G.brandSoft, color: C.textSoft }}
+                        >
+                          <Pencil size={14} /> {r.status === "Draft" ? "Continue" : "Edit"}
+                        </button>
+                        {r.status !== "Draft" && (
+                          <button
+                            type="button"
+                            disabled={!manage}
+                            aria-label={r.status === "Archived" ? `Restore ${r.id}` : `Archive ${r.id}`}
+                            title={r.status === "Archived" ? "Restore" : "Archive"}
+                            onClick={() => setArchived(r, r.status !== "Archived")}
+                            className="eq-focus eq-btn flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                            style={{ background: G.brandSoft, color: C.textSoft }}
+                          >
+                            {r.status === "Archived" ? <RotateCcw size={14} /> : <Archive size={14} />}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop table layout */}
+              <div className="hidden md:block overflow-x-auto eq-scroll">
                 <table className="w-full">
                   <thead>
                     <tr style={{ background: headerBg, borderBottom: `1px solid ${C.line}` }}>
@@ -488,18 +576,6 @@ export function RecordsScreen({
                                   {r.status === "Archived" ? <RotateCcw size={14} /> : <Archive size={14} />}
                                 </button>
                               )}
-                              {onDelete && user.role === "Administrator" && (
-                                <button
-                                  type="button"
-                                  title="Delete permanently"
-                                  aria-label={`Delete ${r.id}`}
-                                  onClick={() => onDelete(r)}
-                                  className="eq-focus eq-btn flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer"
-                                  style={{ background: "rgba(184,48,48,0.10)", color: C.critical }}
-                                >
-                                  <Trash2 size={14} />
-                                </button>
-                              )}
                             </div>
                           </td>
                         </tr>
@@ -510,11 +586,11 @@ export function RecordsScreen({
               </div>
 
               {pages > 1 && (
-                <div className="flex items-center justify-between px-5 py-3 border-t" style={{ borderColor: C.line }}>
+                <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5 py-3 border-t" style={{ borderColor: C.line }}>
                   <span className="eq-data text-[12px]" style={{ color: C.textFaint }}>
                     {pg * pageSize + 1}–{Math.min(sorted.length, pg * pageSize + pageSize)} of {sorted.length}
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 ml-auto">
                     <GhostButton
                       icon={ChevronLeft}
                       disabled={pg === 0}
@@ -523,7 +599,7 @@ export function RecordsScreen({
                     >
                       Prev
                     </GhostButton>
-                    <span className="eq-data text-[12px] font-semibold" style={{ color: C.textSoft }}>
+                    <span className="eq-data text-[12px] font-semibold whitespace-nowrap" style={{ color: C.textSoft }}>
                       Page {pg + 1} / {pages}
                     </span>
                     <GhostButton
