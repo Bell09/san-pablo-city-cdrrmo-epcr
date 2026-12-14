@@ -74,7 +74,7 @@ export default function App() {
 
   const refreshData = useCallback(async (user: UserAccount) => {
     try {
-      const [rows, nextNo, log] = await Promise.all([fetchRecords(), fetchNextControlNo(), fetchAudit()]);
+      const [rows, nextNo, log] = await Promise.all([fetchRecords(), fetchNextControlNo(), user.role === "Administrator" ? fetchAudit() : Promise.resolve([] as AuditEvent[])]);
       setRecords(rows);
       setNextControlNo(nextNo ?? (rows.reduce((n, r) => Math.max(n, r.controlNo || 0), 0) + 1));
       setAudit(log);
