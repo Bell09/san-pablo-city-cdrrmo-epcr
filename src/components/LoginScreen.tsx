@@ -4,28 +4,25 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { User, Lock, Clock, AlertTriangle, Ambulance, Flame, Siren, Mail, Shield, Check } from "lucide-react";
+import { User, Lock, Clock, AlertTriangle, Ambulance, Flame, Siren, Mail, Check } from "lucide-react";
 import { useColors } from "./ThemeContext";
-import { CDRRMO_LOGO, INITIAL_USERS, MAX_ATTEMPTS, LOCK_SECONDS } from "../constants/cdrrmo";
-import { UserAccount } from "../types/epcr";
+import { CDRRMO_LOGO, MAX_ATTEMPTS, LOCK_SECONDS } from "../constants/cdrrmo";
 import { Field, TextInput, PrimaryButton, GhostButton } from "./Primitives";
 
 export function LoginScreen({
   onLogin,
   onResetPassword,
-  users,
   board,
   notice,
 }: {
   onLogin: (email: string, password: string) => Promise<void>;
   onResetPassword: (email: string) => Promise<void>;
-  users: UserAccount[];
   board: { crash: number; fire: number; medical: number };
   notice?: string;
 }) {
   const { C, G, isDark } = useColors();
-  const [email, setEmail] = useState(INITIAL_USERS[0].email);
-  const [password, setPassword] = useState(INITIAL_USERS[0].password || "Responder@2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [attempts, setAttempts] = useState(0);
   const [lockUntil, setLockUntil] = useState(0);
@@ -73,15 +70,6 @@ export function LoginScreen({
       } else {
         setError(message);
       }
-    }
-  };
-
-  const fillDemo = (role: "User" | "Administrator") => {
-    const account = INITIAL_USERS.find((u) => u.role === role);
-    if (account) {
-      setEmail(account.email);
-      setPassword(account.password || (role === "Administrator" ? "Admin@2026" : "Responder@2026"));
-      setError("");
     }
   };
 
@@ -317,27 +305,7 @@ export function LoginScreen({
                 Sign In to CDRRMO EPCR
               </PrimaryButton>
 
-              <div className="rounded-xl border p-3.5 mt-4" style={{ borderColor: C.line, background: G.brandSoft }}>
-                <p className="eq-data text-[10.5px] tracking-[0.14em] uppercase mb-2 font-semibold" style={{ color: C.textFaint }}>
-                  Quick Demo Accounts
-                </p>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <GhostButton
-                    icon={User}
-                    onClick={() => fillDemo("User")}
-                    style={{ flex: 1, justifyContent: "center", padding: "8px 10px", fontSize: 12.5, borderRadius: 10 }}
-                  >
-                    User (Responder)
-                  </GhostButton>
-                  <GhostButton
-                    icon={Shield}
-                    onClick={() => fillDemo("Administrator")}
-                    style={{ flex: 1, justifyContent: "center", padding: "8px 10px", fontSize: 12.5, borderRadius: 10 }}
-                  >
-                    Administrator
-                  </GhostButton>
-                </div>
-              </div>
+v>
             </form>
           ) : (
             <div className="space-y-4">
