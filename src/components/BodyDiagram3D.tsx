@@ -568,6 +568,20 @@ export function BodyDiagram3D({
       }),
     };
 
+    // Dimmer counterparts so overlapping marks stay readable when many are placed
+    const mutedRingMats = Object.fromEntries(
+      Object.entries(ringMats).map(([key, mat]) => [
+        key,
+        new THREE.MeshBasicMaterial({
+          color: mat.color,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.25,
+          depthWrite: false,
+        }),
+      ])
+    ) as Record<InjuryMarkType, THREE.MeshBasicMaterial>;
+
     const focusHaloMat = new THREE.MeshBasicMaterial({
       color: 0xfef08a,
       side: THREE.DoubleSide,
@@ -751,8 +765,11 @@ export function BodyDiagram3D({
           patch.userData.markId = m.id;
           patch.userData.modelKind = modelKind;
 
-          // Perimeter border ring
-          const ring = new THREE.Mesh(ringGeo, ringMats[typeKey] ?? ringMats.general);
+          // Perimeter border ring (dimmed when unfocused to reduce clutter)
+          const ringMaterial = isFocused
+            ? ringMats[typeKey] ?? ringMats.general
+            : mutedRingMats[typeKey] ?? mutedRingMats.general;
+          const ring = new THREE.Mesh(ringGeo, ringMaterial);
           ring.position
             .set(baseX, local.y, local.z)
             .addScaledVector(normal, 0.014);
@@ -1081,6 +1098,7 @@ export function BodyDiagram3D({
       Object.values(injuryTextures).forEach((t) => t.dispose());
       Object.values(patchMats).forEach((m) => m.dispose());
       Object.values(ringMats).forEach((m) => m.dispose());
+      Object.values(mutedRingMats).forEach((m) => m.dispose());
       Object.values(dotMats).forEach((m) => m.dispose());
       focusHaloMat.dispose();
       shadowGeo.dispose();
@@ -1154,7 +1172,8 @@ export function BodyDiagram3D({
 
   return (
     <div
-      className="flex flex-col items-center w-full"
+      className="flex flex-col items-center w-full min-w-0 max-w-full"
+      style={{ width: fixedSide ? 185 : 360, maxWidth: "100%" }}
       data-testid="body-diagram-3d"
       data-models-loaded={modelsLoaded ? "true" : "false"}
       data-model-mode={modelMode}
@@ -1474,7 +1493,7 @@ export function BodyDiagram3D({
       )}
 
       {!fixedSide && marks.length > 0 && (
-        <div className="w-full flex flex-wrap gap-1.5 mt-2">
+        <div className="w-full min-w-0 max-h-[88px] overflow-y-auto eq-scroll pr-1 flex flex-wrap content-start gap-1.5 mt-2">
           {marks.map((m, idx) => {
             const meta = INJURY_META[m.type ?? "general"];
             const active = selectedMarkId === m.id;
@@ -1498,7 +1517,10 @@ export function BodyDiagram3D({
                     className="h-2 w-2 rounded-full shrink-0"
                     style={{ background: meta.color }}
                   />
-                  <span>
+                  <span
+                    className="max-w-[150px] truncate"
+                    title={`${m.region ?? meta.short}${m.type === "burn" ? ` (${BURN_DEGREE_LABELS[m.burnDegree ?? 2].short})` : ""}`}
+                  >
                     #{idx + 1} {m.region ?? meta.short}
                     {m.type === "burn" ? ` (${BURN_DEGREE_LABELS[m.burnDegree ?? 2].short})` : ""}
                   </span>

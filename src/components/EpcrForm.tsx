@@ -554,8 +554,8 @@ export function EpcrForm({
                 </div>
               </div>
 
-              <div className="shrink-0 flex justify-center border-t lg:border-t-0 lg:border-l pt-6 lg:pt-0 lg:pl-10" style={{ borderColor: C.line }}>
-                <div>
+              <div className="shrink-0 w-full lg:w-auto flex justify-center border-t lg:border-t-0 lg:border-l pt-6 lg:pt-0 lg:pl-10" style={{ borderColor: C.line }}>
+                <div className="w-full max-w-[360px] min-w-0">
                   <SubLabel>Interactive Body Diagram</SubLabel>
                   <BodyDiagram marks={f.marks} setMarks={(m) => set("marks", m)} />
                 </div>
