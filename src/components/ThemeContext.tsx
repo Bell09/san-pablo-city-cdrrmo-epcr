@@ -32,6 +32,7 @@ export const LG = {
   crash: "linear-gradient(145deg, #e89838 0%, #c06814 100%)",
   fire: "linear-gradient(145deg, #d04040 0%, #8a1c1c 100%)",
   medical: "linear-gradient(145deg, #3a8850 0%, #1e5a30 100%)",
+  reports: "linear-gradient(145deg, rgba(234,179,8,0.10) 0%, rgba(239,68,68,0.07) 50%, rgba(22,163,74,0.10) 100%)",
   loginLeft: "radial-gradient(900px circle at 12% 28%, rgba(90,150,45,0.42), transparent 58%), radial-gradient(600px circle at 88% 78%, rgba(40,90,20,0.25), transparent 50%), linear-gradient(165deg, #1a2e0c 0%, #0c1406 100%)",
 };
 
@@ -62,6 +63,7 @@ export const DG = {
   crash: "linear-gradient(145deg, #ea580c 0%, #c2410c 100%)",
   fire: "linear-gradient(145deg, #dc2626 0%, #991b1b 100%)",
   medical: "linear-gradient(145deg, #16a34a 0%, #15803d 100%)",
+  reports: "linear-gradient(145deg, rgba(250,204,21,0.10) 0%, rgba(239,68,68,0.08) 50%, rgba(34,197,94,0.10) 100%)",
   loginLeft: "radial-gradient(900px circle at 12% 28%, rgba(56,189,248,0.20), transparent 58%), radial-gradient(600px circle at 88% 78%, rgba(30,58,138,0.30), transparent 50%), linear-gradient(165deg, #0f172a 0%, #020617 100%)",
 };
 

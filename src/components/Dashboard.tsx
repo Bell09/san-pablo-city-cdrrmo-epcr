@@ -24,6 +24,7 @@ import {
 import { useColors } from "./ThemeContext";
 import { EpcrRecord, UserAccount } from "../types/epcr";
 import { fmtStamp, initials, isoDaysAgo, canEditRecord } from "../utils/epcr";
+import { computeOperationalMetrics } from "../utils/reports";
 import { TopBar } from "./Shell";
 import { Segmented, PrimaryButton, Badge, SectionCard, severityTone, statusTone } from "./Primitives";
 
@@ -80,6 +81,7 @@ export function Dashboard({
   const medical = count("Medical Assistance");
 
   const drafts = records.filter((r) => r.status === "Draft");
+  const metrics = useMemo(() => computeOperationalMetrics(records), [records]);
   const critical = inPeriod.filter((r) => r.severity === "Critical").length;
   const unstable = inPeriod.filter((r) => r.severity === "Unstable").length;
   const stable = inPeriod.filter((r) => r.severity === "Stable").length;
@@ -185,92 +187,151 @@ export function Dashboard({
             </div>
           </button>
 
-          <div className="col-span-12 md:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <button
-              type="button"
-              onClick={() => handleFilterClick({ category: "Road Crash", status: "Active" })}
-              className="eq-focus text-left eq-stat-tile rounded-2xl p-5 relative overflow-hidden transition-all duration-200 hover:scale-[1.025] hover:shadow-xl active:scale-[0.98] cursor-pointer group"
-              style={{ background: G.crash, boxShadow: "0 4px 16px rgba(180,90,20,0.18)" }}
-              title="Click to view and filter Road Crash records"
-            >
-              <div className="relative">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 group-hover:bg-white/30 transition-colors">
-                    <Ambulance size={16} color="#fff" />
+          <div className="col-span-12 md:col-span-8 space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              <button
+                type="button"
+                onClick={() => handleFilterClick({ category: "Road Crash", status: "Active" })}
+                className="eq-focus text-left eq-stat-tile rounded-2xl p-5 relative overflow-hidden transition-all duration-200 hover:scale-[1.025] hover:shadow-xl active:scale-[0.98] cursor-pointer group"
+                style={{ background: G.crash, boxShadow: "0 4px 16px rgba(180,90,20,0.18)" }}
+                title="Click to view and filter Road Crash records"
+              >
+                <div className="relative">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 group-hover:bg-white/30 transition-colors">
+                      <Ambulance size={16} color="#fff" />
+                    </div>
+                    <ChevronRight size={14} className="text-white/70 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
                   </div>
-                  <ChevronRight size={14} className="text-white/70 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                  <div className="eq-data text-[34px] font-bold leading-none tracking-tight text-white">{crash}</div>
+                  <div className="eq-display text-[12.5px] mt-2 font-medium text-white/90">Road Crash</div>
+                  <div className="eq-display text-[11px] text-white/70 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">Filter records →</div>
                 </div>
-                <div className="eq-data text-[34px] font-bold leading-none tracking-tight text-white">{crash}</div>
-                <div className="eq-display text-[12.5px] mt-2 font-medium text-white/90">Road Crash</div>
-                <div className="eq-display text-[11px] text-white/70 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">Filter records →</div>
-              </div>
-            </button>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => handleFilterClick({ category: "Fire Incident", status: "Active" })}
-              className="eq-focus text-left eq-stat-tile rounded-2xl p-5 relative overflow-hidden transition-all duration-200 hover:scale-[1.025] hover:shadow-xl active:scale-[0.98] cursor-pointer group"
-              style={{ background: G.fire, boxShadow: "0 4px 16px rgba(140,30,30,0.18)" }}
-              title="Click to view and filter Fire Incident records"
-            >
-              <div className="relative">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 group-hover:bg-white/30 transition-colors">
-                    <Flame size={16} color="#fff" />
+              <button
+                type="button"
+                onClick={() => handleFilterClick({ category: "Fire Incident", status: "Active" })}
+                className="eq-focus text-left eq-stat-tile rounded-2xl p-5 relative overflow-hidden transition-all duration-200 hover:scale-[1.025] hover:shadow-xl active:scale-[0.98] cursor-pointer group"
+                style={{ background: G.fire, boxShadow: "0 4px 16px rgba(140,30,30,0.18)" }}
+                title="Click to view and filter Fire Incident records"
+              >
+                <div className="relative">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 group-hover:bg-white/30 transition-colors">
+                      <Flame size={16} color="#fff" />
+                    </div>
+                    <ChevronRight size={14} className="text-white/70 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
                   </div>
-                  <ChevronRight size={14} className="text-white/70 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                  <div className="eq-data text-[34px] font-bold leading-none tracking-tight text-white">{fire}</div>
+                  <div className="eq-display text-[12.5px] mt-2 font-medium text-white/90">Fire Incident</div>
+                  <div className="eq-display text-[11px] text-white/70 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">Filter records →</div>
                 </div>
-                <div className="eq-data text-[34px] font-bold leading-none tracking-tight text-white">{fire}</div>
-                <div className="eq-display text-[12.5px] mt-2 font-medium text-white/90">Fire Incident</div>
-                <div className="eq-display text-[11px] text-white/70 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">Filter records →</div>
-              </div>
-            </button>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => handleFilterClick({ category: "Medical Assistance", status: "Active" })}
-              className="eq-focus text-left eq-stat-tile rounded-2xl p-5 relative overflow-hidden transition-all duration-200 hover:scale-[1.025] hover:shadow-xl active:scale-[0.98] cursor-pointer group"
-              style={{ background: G.medical, boxShadow: "0 4px 16px rgba(30,90,40,0.18)" }}
-              title="Click to view and filter Medical Assistance records"
-            >
-              <div className="relative">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 group-hover:bg-white/30 transition-colors">
-                    <Siren size={16} color="#fff" />
+              <button
+                type="button"
+                onClick={() => handleFilterClick({ category: "Medical Assistance", status: "Active" })}
+                className="eq-focus text-left eq-stat-tile rounded-2xl p-5 relative overflow-hidden transition-all duration-200 hover:scale-[1.025] hover:shadow-xl active:scale-[0.98] cursor-pointer group"
+                style={{ background: G.medical, boxShadow: "0 4px 16px rgba(30,90,40,0.18)" }}
+                title="Click to view and filter Medical Assistance records"
+              >
+                <div className="relative">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 group-hover:bg-white/30 transition-colors">
+                      <Siren size={16} color="#fff" />
+                    </div>
+                    <ChevronRight size={14} className="text-white/70 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
                   </div>
-                  <ChevronRight size={14} className="text-white/70 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                  <div className="eq-data text-[34px] font-bold leading-none tracking-tight text-white">{medical}</div>
+                  <div className="eq-display text-[12.5px] mt-2 font-medium text-white/90">Medical Aid</div>
+                  <div className="eq-display text-[11px] text-white/70 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">Filter records →</div>
                 </div>
-                <div className="eq-data text-[34px] font-bold leading-none tracking-tight text-white">{medical}</div>
-                <div className="eq-display text-[12.5px] mt-2 font-medium text-white/90">Medical Aid</div>
-                <div className="eq-display text-[11px] text-white/70 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">Filter records →</div>
-              </div>
-            </button>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => handleFilterClick({ category: "All", status: "Draft" })}
-              className="eq-focus text-left eq-card eq-card-lift eq-stat-tile p-5 transition-all duration-200 hover:scale-[1.025] active:scale-[0.98] cursor-pointer group"
-              title="Click to view and edit Pending drafts"
-            >
-              <div className="flex items-center justify-between mb-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button
+                type="button"
+                onClick={() => handleFilterClick({ category: "All", status: "Draft" })}
+                className="eq-focus text-left eq-card eq-card-lift eq-stat-tile p-5 h-full transition-all duration-200 hover:scale-[1.025] active:scale-[0.98] cursor-pointer group"
+                title="Click to view and edit Pending drafts"
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <div
+                    className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors"
+                    style={{ background: drafts.length ? "rgba(192,120,32,0.14)" : G.brandSoft }}
+                  >
+                    <Clock size={16} color={drafts.length ? C.unstable : C.brand} />
+                  </div>
+                  <ChevronRight size={14} style={{ color: C.textFaint }} className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                </div>
+                <div className="eq-data text-[30px] font-bold leading-none tracking-tight" style={{ color: drafts.length ? C.unstable : C.text }}>
+                  {drafts.length}
+                </div>
+                <div className="eq-display text-[12px] mt-2 font-medium" style={{ color: C.textFaint }}>
+                  {drafts.length ? "Pending drafts" : "No pending drafts"}
+                </div>
+                <div className="eq-display text-[11px] mt-1 opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: C.brand }}>
+                  View drafts →
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setScreen("reports")}
+                className="eq-focus text-left eq-card eq-card-lift eq-stat-tile p-5 h-full relative overflow-hidden transition-all duration-200 hover:scale-[1.025] active:scale-[0.98] cursor-pointer group"
+                title="Click to open Reports & Analytics"
+              >
                 <div
-                  className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors"
-                  style={{ background: drafts.length ? "rgba(192,120,32,0.14)" : G.brandSoft }}
-                >
-                  <Clock size={16} color={drafts.length ? C.unstable : C.brand} />
+                  className="absolute inset-0 pointer-events-none"
+                  style={{ background: G.reports }}
+                />
+                <div className="relative h-full flex flex-col justify-between">
+                  <div className="flex items-center justify-between mb-3">
+                    <div
+                      className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors"
+                      style={{ background: G.brandSoft }}
+                    >
+                      <BarChart3 size={16} color={C.brand} />
+                    </div>
+                    <ChevronRight size={14} style={{ color: C.textFaint }} className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                  </div>
+                  <div>
+                    <div className="flex items-baseline gap-2.5">
+                      <div className="eq-data text-[30px] font-bold leading-none tracking-tight" style={{ color: C.text }}>
+                        {metrics.transportRatePct}%
+                      </div>
+                      <div className="eq-display text-[13px] font-semibold" style={{ color: C.text }}>
+                        Reports & Analytics
+                      </div>
+                    </div>
+                    <div
+                      className="h-1.5 w-full rounded-full overflow-hidden mt-2.5"
+                      style={{ background: isDark ? "rgba(255,255,255,0.08)" : "rgba(21,33,16,0.08)" }}
+                    >
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${metrics.transportRatePct === 0 ? 0 : Math.min(100, Math.max(8, metrics.transportRatePct))}%`,
+                          background: "linear-gradient(90deg, #eab308 0%, #ef4444 50%, #16a34a 100%)",
+                        }}
+                      />
+                    </div>
+                    <div className="eq-display text-[11.5px] mt-2 flex items-center justify-between gap-2">
+                      <span className="truncate" style={{ color: C.textSoft }}>
+                        {metrics.avgArrivalMinutes !== null
+                          ? `${metrics.avgArrivalMinutes} min avg scene · ${metrics.filedCount} filed`
+                          : `${metrics.filedCount} filed EPCRs`}
+                      </span>
+                      <span className="shrink-0 font-semibold opacity-80 group-hover:opacity-100 transition-opacity" style={{ color: C.brand }}>
+                        Open →
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <ChevronRight size={14} style={{ color: C.textFaint }} className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-              </div>
-              <div className="eq-data text-[30px] font-bold leading-none tracking-tight" style={{ color: drafts.length ? C.unstable : C.text }}>
-                {drafts.length}
-              </div>
-              <div className="eq-display text-[12px] mt-2 font-medium" style={{ color: C.textFaint }}>
-                {drafts.length ? "Pending drafts" : "No pending drafts"}
-              </div>
-              <div className="eq-display text-[11px] mt-1 opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: C.brand }}>
-                View drafts →
-              </div>
-            </button>
+              </button>
+            </div>
           </div>
         </div>
 
