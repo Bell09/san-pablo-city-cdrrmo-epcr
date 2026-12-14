@@ -9,6 +9,7 @@ import {
   FilePlus2,
   FolderOpen,
   Search as SearchIcon,
+  BarChart3,
   Users,
   LogOut,
   Sun,
@@ -28,6 +29,7 @@ export const NAV = [
   { key: "epcr", label: "New EPCR", icon: FilePlus2, admin: false },
   { key: "records", label: "Patient Records", icon: FolderOpen, admin: false },
   { key: "search", label: "Search & Retrieval", icon: SearchIcon, admin: false },
+  { key: "reports", label: "Reports & Analytics", icon: BarChart3, admin: false },
   { key: "users", label: "User Management", icon: Users, admin: true },
 ];
 
