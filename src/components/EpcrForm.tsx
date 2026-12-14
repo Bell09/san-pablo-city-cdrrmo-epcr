@@ -139,7 +139,7 @@ export function EpcrForm({
             ? "New Emergency Patient Care Report"
             : `Draft · ${displayId(f)}`
         }
-        title="Emergency Patient Care Report Form"
+        title={isEdit ? "Edit Emergency Patient Care Report Form" : "Emergency Patient Care Report Form"}
         right={
           <>
             <Badge tone={statusTone(f.status)}>{isNew ? "New · Unsaved" : f.status}</Badge>
@@ -331,6 +331,7 @@ export function EpcrForm({
                   <TextInput
                     value={f.mechanismOther}
                     onChange={(e) => set("mechanismOther", e.target.value)}
+                    placeholder="Describe the mechanism of injury"
                   />
                 </Field>
               )}

@@ -33,6 +33,10 @@ export interface LocRecord {
   [key: string]: string;
 }
 
+export type InjuryMarkType = "burn" | "laceration" | "bruise" | "abrasion" | "fracture" | "general";
+export type BurnDegree = 1 | 2 | 3;
+export type InjuryMarkSize = "sm" | "md" | "lg";
+
 export interface InjuryMark {
   id: number;
   side: "front" | "back";
@@ -43,6 +47,18 @@ export interface InjuryMark {
   px?: number;
   py?: number;
   pz?: number;
+  /** Surface normal captured with the 3D mark (drives decal orientation). */
+  nx?: number;
+  ny?: number;
+  nz?: number;
+  /** Injury kind; absent/`general` on legacy marks. */
+  type?: InjuryMarkType;
+  /** Only meaningful when type is "burn". */
+  burnDegree?: BurnDegree;
+  /** Approximate wound area. */
+  size?: InjuryMarkSize;
+  /** Human-readable body region inferred when the mark was placed. */
+  region?: string;
 }
 
 export interface PhotoAttachment {
