@@ -4,25 +4,46 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { User, Lock, Clock, AlertTriangle, Ambulance, Flame, Siren, Mail, Check } from "lucide-react";
+import { User, Lock, Clock, AlertTriangle, Mail, Check, Ambulance, Flame, Siren } from "lucide-react";
 import { useColors } from "./ThemeContext";
 import { CDRRMO_LOGO, MAX_ATTEMPTS, LOCK_SECONDS } from "../constants/cdrrmo";
+import { signIn, requestPasswordReset } from "../api/client";
+import { supabase } from "../lib/supabase";
+import { UserAccount } from "../types/epcr";
 import { Field, TextInput, PrimaryButton } from "./Primitives";
 
 export function LoginScreen({
   onLogin,
-  onResetPassword,
-  board,
   notice,
 }: {
-  onLogin: (email: string, password: string) => Promise<void>;
-  onResetPassword: (email: string) => Promise<void>;
-  board: { crash: number; fire: number; medical: number };
+  onLogin: (u: UserAccount) => void;
   notice?: string;
+  /** Legacy props from the pre-Supabase version; ignored. The board now loads its own numbers. */
+  users?: unknown;
+  board?: unknown;
 }) {
+  // Public aggregate counts (public.board_stats): three totals only, no patient or record data.
+  const [board30, setBoard30] = useState<{ crash: number; fire: number; medical: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const { data, error } = await supabase.rpc("board_stats");
+      if (!alive || error || !data) return;
+      const d = data as { crash?: number; fire?: number; medical?: number };
+      setBoard30({ crash: d.crash ?? 0, fire: d.fire ?? 0, medical: d.medical ?? 0 });
+    };
+    void load();
+    const t = setInterval(load, 60000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+
   const { C, G, isDark } = useColors();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [attempts, setAttempts] = useState(0);
   const [lockUntil, setLockUntil] = useState(0);
@@ -50,26 +71,48 @@ export function LoginScreen({
   }, [locked, lockUntil]);
 
   const handleLogin = async () => {
-    if (locked) return;
-    if (!email.trim() || !password.trim()) {
+    if (locked || busy) return;
+    if (!email.trim() || !password) {
       setError("Please enter your email and password.");
       return;
     }
+    setBusy(true);
+    try {
+      const profile = await signIn(email, password);
+      setError("");
+      setAttempts(0);
+      onLogin(profile);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Sign-in failed.";
+      if (/^Incorrect credentials/.test(msg)) {
+        const n = attempts + 1;
+        setAttempts(n);
+        if (n >= MAX_ATTEMPTS) {
+          setLockUntil(Date.now() + LOCK_SECONDS * 1000);
+          setNow(Date.now());
+          setError("");
+        } else {
+          setError(`${msg} ${MAX_ATTEMPTS - n} attempt${MAX_ATTEMPTS - n === 1 ? "" : "s"} left before lockout.`);
+        }
+      } else {
+        setError(msg);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReset = async () => {
+    if (!email.trim() || busy) return;
+    setBusy(true);
     setError("");
     try {
-      await onLogin(email.trim(), password);
-      setAttempts(0);
-    } catch (e) {
-      const message = e instanceof Error ? e.message : "Sign in failed. Please try again.";
-      const n = attempts + 1;
-      setAttempts(n);
-      if (n >= MAX_ATTEMPTS) {
-        setLockUntil(Date.now() + LOCK_SECONDS * 1000);
-        setNow(Date.now());
-        setError("");
-      } else {
-        setError(message);
-      }
+      await requestPasswordReset(email);
+    } catch {
+      // Intentionally generic: never reveal whether an account exists.
+    } finally {
+      setBusy(false);
+      setResetSent(true);
     }
   };
 
@@ -111,44 +154,37 @@ export function LoginScreen({
           </div>
         </div>
 
-        {/* Live EOC Dashboard Counter preview */}
-        <div className="relative space-y-6">
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 bg-emerald-400" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-              </span>
-              <p className="eq-data text-[11px] tracking-[0.18em] uppercase font-semibold text-emerald-200/80">
-                EOC Operations Board (30 Days)
-              </p>
-            </div>
-            <div className="grid grid-cols-3 gap-3.5 max-w-lg eq-stagger">
-              {[
-                { label: "Road Crash", value: board.crash, Icon: Ambulance, grad: G.crash },
-                { label: "Fire Incident", value: board.fire, Icon: Flame, grad: G.fire },
-                { label: "Medical Aid", value: board.medical, Icon: Siren, grad: G.medical },
-              ].map((t) => (
-                <div
-                  key={t.label}
-                  className="rounded-2xl p-4 transition-all duration-300"
-                  style={{
-                    background: "linear-gradient(160deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.04) 100%)",
-                    border: "1px solid rgba(255,255,255,0.14)",
-                    backdropFilter: "blur(12px)",
-                  }}
-                >
-                  <span
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl mb-2.5"
-                    style={{ background: t.grad }}
-                  >
-                    <t.Icon size={16} color="#fff" />
-                  </span>
-                  <div className="eq-data font-bold text-white text-[32px] leading-none">{t.value}</div>
-                  <div className="eq-display text-[12px] font-medium text-emerald-100/75 mt-1">{t.label}</div>
+        <div className="relative max-w-xl">
+          <div className="flex items-center gap-2.5 mb-4">
+            <span className="h-2 w-2 rounded-full" style={{ background: "#2ee59d", boxShadow: "0 0 10px #2ee59d" }} />
+            <span className="eq-data text-[11.5px] font-bold uppercase tracking-[0.18em]" style={{ color: "#7ee8b8" }}>
+              EOC Operations Board (30 Days)
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-3.5">
+            {[
+              { key: "crash" as const, label: "Road Crash", Icon: Ambulance, grad: "linear-gradient(135deg,#f5a524,#e07b00)" },
+              { key: "fire" as const, label: "Fire Incident", Icon: Flame, grad: "linear-gradient(135deg,#f0524f,#c92a2a)" },
+              { key: "medical" as const, label: "Medical Aid", Icon: Siren, grad: "linear-gradient(135deg,#2fbf71,#1b8f4f)" },
+            ].map((c) => (
+              <div
+                key={c.key}
+                className="rounded-2xl p-4"
+                style={{
+                  background: "linear-gradient(160deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.04) 100%)",
+                  border: "1px solid rgba(255,255,255,0.14)",
+                  backdropFilter: "blur(12px)",
+                }}
+              >
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: c.grad }}>
+                  <c.Icon size={18} color="#fff" />
+                </span>
+                <div className="eq-data mt-3 text-[38px] font-extrabold leading-none text-white" aria-live="polite">
+                  {board30 ? board30[c.key] : "—"}
                 </div>
-              ))}
-            </div>
+                <div className="eq-display mt-2 text-[12.5px] text-emerald-100/75">{c.label}</div>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -158,51 +194,33 @@ export function LoginScreen({
       </div>
 
       {/* Right sign-in form */}
-      <div className="flex-1 flex items-center justify-center p-5 sm:p-8 lg:p-12">
+      <div className="flex-1 flex items-center justify-center p-8 lg:p-12">
         <div className="w-full max-w-[420px] eq-enter-slow">
-          {/* Mobile brand header & EOC snapshot */}
-          <div className="lg:hidden mb-6 pb-5 border-b space-y-4" style={{ borderColor: C.line }}>
-            <div className="flex items-center gap-3.5">
-              <img
-                src={CDRRMO_LOGO}
-                alt="CDRRMO"
-                className="h-14 w-14 sm:h-16 sm:w-16 shrink-0 object-contain rounded-full border border-black/10 dark:border-white/20 shadow-md"
-              />
-              <div className="min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: isDark ? C.textSoft : "#2e7d32" }}>
-                  City of San Pablo
-                </div>
-                <div className="text-[19px] sm:text-[20px] font-extrabold tracking-tight" style={{ color: C.text }}>
-                  CDRRMO EPCR
-                </div>
-                <div className="text-[11.5px]" style={{ color: C.textSoft }}>
-                  Emergency Patient Care Report System
-                </div>
+          {/* Mobile brand header */}
+          <div className="lg:hidden flex items-center gap-4 mb-6 pb-5 border-b" style={{ borderColor: C.line }}>
+            <img
+              src={CDRRMO_LOGO}
+              alt="CDRRMO"
+              className="h-16 w-16 shrink-0 object-contain rounded-full border border-black/10 dark:border-white/20 shadow-md"
+            />
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: isDark ? C.textSoft : "#2e7d32" }}>
+                City of San Pablo
               </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { label: "Road Crash", value: board.crash, Icon: Ambulance, grad: G.crash },
-                { label: "Fire Incident", value: board.fire, Icon: Flame, grad: G.fire },
-                { label: "Medical Aid", value: board.medical, Icon: Siren, grad: G.medical },
-              ].map((t) => (
-                <div key={t.label} className="rounded-xl p-2.5 text-white shadow-sm" style={{ background: t.grad }}>
-                  <div className="flex items-center justify-between mb-1">
-                    <t.Icon size={13} color="#fff" />
-                    <span className="eq-data text-[18px] font-bold leading-none">{t.value}</span>
-                  </div>
-                  <div className="eq-display text-[10.5px] font-semibold text-white/90 truncate">{t.label}</div>
-                </div>
-              ))}
+              <div className="text-[20px] font-extrabold tracking-tight" style={{ color: C.text }}>
+                CDRRMO EPCR
+              </div>
+              <div className="text-[11.5px]" style={{ color: C.textSoft }}>
+                Emergency Patient Care Report System
+              </div>
             </div>
           </div>
 
-          <div className="mb-6 sm:mb-7">
-            <h1 className="eq-display font-extrabold tracking-tight leading-none text-[26px] sm:text-[30px]" style={{ color: C.text }}>
+          <div className="mb-7">
+            <h1 className="eq-display font-extrabold tracking-tight leading-none" style={{ color: C.text, fontSize: 30 }}>
               {mode === "login" ? "Sign In" : "Reset Password"}
             </h1>
-            <p className="eq-display mt-2 text-[13.5px]" style={{ color: C.textSoft }}>
+            <p className="eq-display mt-2" style={{ color: C.textSoft, fontSize: 13.5 }}>
               {mode === "login"
                 ? "Enter your credentials to access CDRRMO EPCR."
                 : "Enter your account email to receive reset instructions."}
@@ -236,6 +254,7 @@ export function LoginScreen({
                     placeholder="e.g., j.manalo@cdrrmo.sanpablo.gov.ph"
                     className="pl-10 pr-3 py-2.5 text-[13.5px] rounded-xl"
                     autoComplete="username"
+                    type="email"
                   />
                 </div>
               </Field>
@@ -292,7 +311,7 @@ export function LoginScreen({
 
               <PrimaryButton
                 type="submit"
-                disabled={locked}
+                disabled={locked || busy}
                 style={{
                   width: "100%",
                   justifyContent: "center",
@@ -302,9 +321,8 @@ export function LoginScreen({
                   fontSize: 14,
                 }}
               >
-                Sign In to CDRRMO EPCR
+                {busy ? "Signing in…" : "Sign In to CDRRMO EPCR"}
               </PrimaryButton>
-
             </form>
           ) : (
             <div className="space-y-4">
@@ -319,38 +337,22 @@ export function LoginScreen({
                 </div>
               </Field>
 
-              {error && (
-                <div className="rounded-xl border px-3.5 py-2.5 text-[12.5px]" role="alert" style={{ background: "rgba(184,48,48,0.10)", color: C.critical, borderColor: "rgba(184,48,48,0.25)" }}>
-                  {error}
-                </div>
-              )}
-
               {resetSent && (
                 <div
                   className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[12.5px] border"
                   style={{ background: "rgba(42,122,66,0.12)", color: C.stable, borderColor: "rgba(42,122,66,0.25)" }}
                 >
                   <Check size={14} className="shrink-0" />
-                  <span>Password reset link sent. Please check your email inbox.</span>
+                  <span>If an account exists for that email, a reset link is on its way. Check your agency inbox.</span>
                 </div>
               )}
 
               <PrimaryButton
-                onClick={async () => {
-                  if (!email.trim()) return;
-                  try {
-                    await onResetPassword(email.trim());
-                    setResetSent(true);
-                    setError("");
-                  } catch (e) {
-                    setError(e instanceof Error ? e.message : "Could not send reset email.");
-                    setResetSent(false);
-                  }
-                }}
-                disabled={!email.trim()}
+                onClick={handleReset}
+                disabled={!email.trim() || busy}
                 style={{ width: "100%", justifyContent: "center", paddingTop: 12, paddingBottom: 12, borderRadius: 12, fontSize: 14 }}
               >
-                Send Reset Link
+                {busy ? "Sending…" : "Send Reset Link"}
               </PrimaryButton>
 
               <button

@@ -32,7 +32,7 @@ import {
   CERT_TEXT,
 } from "../constants/cdrrmo";
 import { EpcrRecord, UserAccount } from "../types/epcr";
-import { blankEpcr, ageFromDob, nowLocalInput, fmtStamp } from "../utils/epcr";
+import { blankEpcr, ageFromDob, nowLocalInput, fmtStamp, displayId, displayControlNo } from "../utils/epcr";
 import { TopBar } from "./Shell";
 import {
   Badge,
@@ -55,21 +55,19 @@ import {
 export function EpcrForm({
   initial,
   user,
-  nextControlNo,
   onSave,
   onCancel,
   toast,
 }: {
   initial: EpcrRecord | null;
   user: UserAccount;
-  nextControlNo: number;
   onSave: (record: EpcrRecord, mode: "draft" | "submit" | "edit") => void;
   onCancel: () => void;
   toast: (msg: string, t?: "success" | "warn" | "info") => void;
 }) {
   const { C, G, isDark } = useColors();
   const [step, setStep] = useState(0);
-  const [f, setF] = useState<EpcrRecord>(() => initial ?? blankEpcr(user, nextControlNo));
+  const [f, setF] = useState<EpcrRecord>(() => initial ?? blankEpcr(user));
   const [errors, setErrors] = useState<Array<{ step: number; msg: string }>>([]);
 
   const isEdit = !!initial && initial.status !== "Draft";
@@ -136,12 +134,12 @@ export function EpcrForm({
       <TopBar
         eyebrow={
           isEdit
-            ? `Editing Record · ${f.id}`
+            ? `Editing Record · ${displayId(f)}`
             : isNew
             ? "New Emergency Patient Care Report"
-            : `Draft · ${f.id}`
+            : `Draft · ${displayId(f)}`
         }
-        title={`${isEdit ? "Edit Emergency Patient Care Report" : "Emergency Patient Care Report Form"} — Section ${STEPS[step].n} of VIII`}
+        title={`${isEdit ? "Edit EPCR" : "EPCR Form"} — Section ${STEPS[step].n} of VIII`}
         right={
           <>
             <Badge tone={statusTone(f.status)}>{isNew ? "New · Unsaved" : f.status}</Badge>
@@ -163,7 +161,7 @@ export function EpcrForm({
       />
 
       {/* Minimal stepper */}
-      <div className="relative isolate px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-3 sm:pb-4">
+      <div className="relative isolate px-8 pt-5 pb-4">
         <div className="flex items-start justify-between overflow-x-auto eq-scroll py-1">
           {STEPS.map((s, i) => {
             const done = i < step;
@@ -190,7 +188,7 @@ export function EpcrForm({
                 title={s.t}
                 aria-current={active ? "step" : undefined}
                 onClick={() => setStep(i)}
-                className="eq-focus group relative flex-1 min-w-[74px] sm:min-w-[84px] flex flex-col items-center px-1.5 py-1 cursor-pointer transition-opacity"
+                className="eq-focus group relative flex-1 min-w-[84px] flex flex-col items-center px-1.5 py-1 cursor-pointer transition-opacity"
               >
                 {i > 0 && (
                   <span
@@ -242,7 +240,7 @@ export function EpcrForm({
         </div>
       </div>
 
-      <div className="px-4 sm:px-6 lg:px-8 pb-6 sm:pb-8">
+      <div className="px-8 pb-8">
         <AnimatePresence mode="wait">
           <motion.div
             key={step}
@@ -250,9 +248,9 @@ export function EpcrForm({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -14 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="eq-card p-4 sm:p-6 lg:p-8"
+            className="eq-card p-8"
           >
-          <h2 className="eq-display text-[15.5px] sm:text-[17px] font-bold mb-5 sm:mb-6 pb-4 sm:pb-5 border-b flex items-center" style={{ color: C.text, borderColor: C.line }}>
+          <h2 className="eq-display text-[17px] font-bold mb-6 pb-5 border-b flex items-center" style={{ color: C.text, borderColor: C.line }}>
             <span className="eq-data mr-2.5 font-extrabold" style={{ color: C.brand }}>{STEPS[step].n}.</span>
             <span>{STEPS[step].t}</span>
           </h2>
@@ -264,10 +262,10 @@ export function EpcrForm({
             <div className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <Field label="Incident Number" hint="Official unique ID">
-                  <TextInput disabled value={f.id} className="eq-data opacity-70 bg-slate-50" />
+                  <TextInput disabled value={displayId(f)} className="eq-data opacity-70 bg-slate-50" />
                 </Field>
                 <Field label="Control Number" hint="Assigned sequence">
-                  <TextInput disabled value={`#${f.controlNo}`} className="eq-data opacity-70 bg-slate-50" />
+                  <TextInput disabled value={displayControlNo(f)} className="eq-data opacity-70 bg-slate-50" />
                 </Field>
                 <Field label="Incident Category">
                   <SelectInput value={f.category} onChange={(e) => set("category", e.target.value)}>
@@ -422,7 +420,7 @@ export function EpcrForm({
             <div className="space-y-6">
               <div>
                 <SubLabel>Vital Signs</SubLabel>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                   <Field label="Blood Pressure">
                     <TextInput value={f.bp} onChange={(e) => set("bp", e.target.value)} placeholder="120/80" className="eq-data" />
                   </Field>
@@ -435,11 +433,9 @@ export function EpcrForm({
                   <Field label="Pulse Rate (bpm)">
                     <TextInput value={f.pr} onChange={(e) => set("pr", e.target.value)} placeholder="75" className="eq-data" />
                   </Field>
-                  <div className="col-span-2 sm:col-span-1">
-                    <Field label="O2 Saturation (%)">
-                      <TextInput value={f.o2} onChange={(e) => set("o2", e.target.value)} placeholder="98" className="eq-data" />
-                    </Field>
-                  </div>
+                  <Field label="O2 Saturation (%)">
+                    <TextInput value={f.o2} onChange={(e) => set("o2", e.target.value)} placeholder="98" className="eq-data" />
+                  </Field>
                 </div>
               </div>
 
@@ -447,15 +443,15 @@ export function EpcrForm({
                 <SubLabel>Level of Consciousness (AVPU Assessment)</SubLabel>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {LOC_OPTIONS.map((l) => (
-                    <div key={l} className="flex items-center justify-between gap-2 rounded-xl border px-3.5 sm:px-4 py-2.5" style={{ borderColor: C.line }}>
+                    <div key={l} className="flex items-center justify-between rounded-xl border px-4 py-2.5" style={{ borderColor: C.line }}>
                       <span className="eq-display text-[13px] font-medium" style={{ color: C.text }}>{l}</span>
-                      <div className="inline-flex rounded-lg border overflow-hidden shrink-0" style={{ borderColor: C.lineStrong }}>
+                      <div className="inline-flex rounded-lg border overflow-hidden" style={{ borderColor: C.lineStrong }}>
                         {["Y", "N"].map((v) => (
                           <button
                             key={v}
                             type="button"
                             onClick={() => set("loc", { ...f.loc, [l]: f.loc[l] === v ? "" : v })}
-                            className="eq-data eq-focus w-10 py-1.5 sm:w-9 sm:py-1 text-[12px] font-bold cursor-pointer"
+                            className="eq-data eq-focus w-9 py-1 text-[12px] font-bold cursor-pointer"
                             style={{
                               background: f.loc[l] === v ? (v === "Y" ? C.brand : C.textFaint) : C.fieldBg,
                               color: f.loc[l] === v ? "#fff" : C.textSoft,
@@ -535,7 +531,7 @@ export function EpcrForm({
                 )}
                 <div>
                   <SubLabel>DCAP-BTLS Trauma Findings</SubLabel>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+                  <div className="grid grid-cols-2 gap-2 mb-4">
                     {DCAP_ITEMS.map((d) => (
                       <Toggle key={d} label={d} active={f.dcap.includes(d)} onClick={() => toggleArr("dcap", d)} />
                     ))}
@@ -557,8 +553,8 @@ export function EpcrForm({
                 </div>
               </div>
 
-              <div className="shrink-0 w-full lg:w-auto flex justify-center border-t lg:border-t-0 lg:border-l pt-6 lg:pt-0 lg:pl-10" style={{ borderColor: C.line }}>
-                <div className="w-full max-w-[360px]">
+              <div className="shrink-0 flex justify-center border-t lg:border-t-0 lg:border-l pt-6 lg:pt-0 lg:pl-10" style={{ borderColor: C.line }}>
+                <div>
                   <SubLabel>Interactive Body Diagram</SubLabel>
                   <BodyDiagram marks={f.marks} setMarks={(m) => set("marks", m)} />
                 </div>
@@ -624,7 +620,7 @@ export function EpcrForm({
               )}
 
               {refused && (
-                <div className="rounded-2xl border p-4 sm:p-6 space-y-5" style={{ borderColor: "rgba(192,120,32,0.3)", background: "rgba(192,120,32,0.05)" }}>
+                <div className="rounded-2xl border p-6 space-y-5" style={{ borderColor: "rgba(192,120,32,0.3)", background: "rgba(192,120,32,0.05)" }}>
                   <div className="flex items-center gap-2 font-bold text-[14px]" style={{ color: C.unstable }}>
                     <span>Refusal of Care / Transport Waiver (Waiver for Refusal of Management)</span>
                   </div>
@@ -709,30 +705,30 @@ export function EpcrForm({
           {/* Section VIII */}
           {step === 7 && (
             <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-3.5">
-                <div className="p-3.5 rounded-xl border flex flex-wrap justify-between items-center gap-2" style={{ borderColor: C.line, background: G.brandSoft }}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div className="p-3.5 rounded-xl border flex justify-between items-center" style={{ borderColor: C.line, background: G.brandSoft }}>
                   <span className="text-[12.5px] font-medium" style={{ color: C.textSoft }}>Incident ID</span>
-                  <span className="eq-data font-bold text-[13px]" style={{ color: C.brand }}>{f.id}</span>
+                  <span className="eq-data font-bold text-[13px]" style={{ color: C.brand }}>{displayId(f)}</span>
                 </div>
-                <div className="p-3.5 rounded-xl border flex flex-wrap justify-between items-center gap-2" style={{ borderColor: C.line, background: G.brandSoft }}>
+                <div className="p-3.5 rounded-xl border flex justify-between items-center" style={{ borderColor: C.line, background: G.brandSoft }}>
                   <span className="text-[12.5px] font-medium" style={{ color: C.textSoft }}>Patient</span>
-                  <span className="font-semibold text-[13px] text-right" style={{ color: C.text }}>
+                  <span className="font-semibold text-[13px]" style={{ color: C.text }}>
                     {f.name || "—"}{f.age ? `, ${f.age} y/o` : ""} ({f.sex === "Male" ? "M" : "F"})
                   </span>
                 </div>
-                <div className="p-3.5 rounded-xl border flex flex-wrap justify-between items-center gap-2" style={{ borderColor: C.line, background: G.brandSoft }}>
+                <div className="p-3.5 rounded-xl border flex justify-between items-center" style={{ borderColor: C.line, background: G.brandSoft }}>
                   <span className="text-[12.5px] font-medium" style={{ color: C.textSoft }}>Category</span>
                   <span className="font-semibold text-[13px]" style={{ color: C.text }}>{f.category}</span>
                 </div>
-                <div className="p-3.5 rounded-xl border flex flex-wrap justify-between items-center gap-2" style={{ borderColor: C.line, background: G.brandSoft }}>
+                <div className="p-3.5 rounded-xl border flex justify-between items-center" style={{ borderColor: C.line, background: G.brandSoft }}>
                   <span className="text-[12.5px] font-medium" style={{ color: C.textSoft }}>Overall Status</span>
                   <Badge tone={severityTone(f.severity)}>{f.severity}</Badge>
                 </div>
-                <div className="p-3.5 rounded-xl border flex flex-wrap justify-between items-center gap-2" style={{ borderColor: C.line, background: G.brandSoft }}>
+                <div className="p-3.5 rounded-xl border flex justify-between items-center" style={{ borderColor: C.line, background: G.brandSoft }}>
                   <span className="text-[12.5px] font-medium" style={{ color: C.textSoft }}>Disposition</span>
-                  <span className="font-semibold text-[13px] text-right" style={{ color: C.text }}>{f.disposition || "—"}</span>
+                  <span className="font-semibold text-[13px]" style={{ color: C.text }}>{f.disposition || "—"}</span>
                 </div>
-                <div className="p-3.5 rounded-xl border flex flex-wrap justify-between items-center gap-2" style={{ borderColor: C.line, background: G.brandSoft }}>
+                <div className="p-3.5 rounded-xl border flex justify-between items-center" style={{ borderColor: C.line, background: G.brandSoft }}>
                   <span className="text-[12.5px] font-medium" style={{ color: C.textSoft }}>Injury Marks & Photos</span>
                   <span className="font-semibold text-[13px]" style={{ color: C.text }}>
                     {f.marks.length} mark(s) · {f.photos.length} photo(s)
@@ -746,7 +742,7 @@ export function EpcrForm({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <Field label="Certifying Responder Name">
                   <TextInput value={f.certName} onChange={(e) => set("certName", e.target.value)} />
                 </Field>
@@ -770,12 +766,12 @@ export function EpcrForm({
           )}
 
           {/* Stepper controls */}
-          <div className="flex items-center justify-between gap-3 pt-5 sm:pt-6 mt-6 sm:mt-8 border-t" style={{ borderColor: C.line }}>
+          <div className="flex items-center justify-between pt-6 mt-8 border-t" style={{ borderColor: C.line }}>
             <GhostButton icon={ChevronLeft} onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>
               Previous
             </GhostButton>
 
-            <div className="hidden sm:flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5">
               {STEPS.map((_, i) => (
                 <div
                   key={i}

@@ -1,6 +1,6 @@
 /**
-- @license
-- SPDX-License-Identifier: Apache-2.0
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 import React from "react";
@@ -98,13 +98,13 @@ export function RecordDetail({
         }
       />
 
-      <div className="p-4 sm:p-6 lg:p-8 eq-enter">
+      <div className="p-8 eq-enter">
         {r.status === "Archived" && (
           <div
             className="flex items-center gap-2.5 rounded-xl border px-4 py-3 mb-5 text-[13px]"
             style={{ borderColor: C.lineStrong, background: G.brandSoft, color: C.textSoft }}
           >
-            <Archive size={15} className="shrink-0" />
+            <Archive size={15} />
             <span>
               This record is archived (read-only). {manage ? "Restore it to make edits." : "Contact an administrator to restore it."}
             </span>
@@ -116,7 +116,7 @@ export function RecordDetail({
             className="flex items-center gap-2.5 rounded-xl border px-4 py-3 mb-5 text-[13px]"
             style={{ borderColor: C.lineStrong, background: G.brandSoft, color: C.textSoft }}
           >
-            <Lock size={15} className="shrink-0" />
+            <Lock size={15} />
             <span>
               Read-only view: Only the filing responder ({r.ownerName}) or an Administrator can edit this report.
             </span>
@@ -128,33 +128,33 @@ export function RecordDetail({
           <div className="eq-card overflow-hidden shadow-lg print:border-none print:shadow-none">
             {/* Header banner */}
             <div
-              className="px-4 sm:px-8 py-5 sm:py-6 border-b flex flex-col sm:flex-row sm:items-start justify-between gap-3.5"
+              className="px-8 py-6 border-b flex items-start justify-between"
               style={{ borderColor: C.line, background: headerBg }}
             >
-              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+              <div className="flex items-center gap-4">
                 <div
-                  className="flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl text-[14px] font-bold text-white shadow-sm"
+                  className="flex h-12 w-12 items-center justify-center rounded-xl text-[14px] font-bold text-white shadow-sm"
                   style={{ background: G.brand }}
                 >
                   {initials(r.name || "?")}
                 </div>
-                <div className="min-w-0">
-                  <h2 className="eq-display text-[18px] sm:text-[20px] font-bold leading-snug" style={{ color: C.text }}>
+                <div>
+                  <h2 className="eq-display text-[20px] font-bold" style={{ color: C.text }}>
                     {r.name || "Unnamed Patient"}
                   </h2>
-                  <p className="eq-data text-[12px] sm:text-[12.5px] mt-0.5" style={{ color: C.textFaint }}>
+                  <p className="eq-data text-[12.5px] mt-0.5" style={{ color: C.textFaint }}>
                     {r.age || "—"} yrs / {r.sex} · {r.barangay || "San Pablo City"} · {fmtDate(r.date)}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2">
                 <Badge tone={severityTone(r.severity)}>{r.severity}</Badge>
                 <Badge tone={statusTone(r.status)}>{r.status}</Badge>
               </div>
             </div>
 
             {/* Sections I to VIII content */}
-            <div className="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
+            <div className="p-8 space-y-8">
               {/* Sections I & II */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
                 <div>
@@ -292,7 +292,7 @@ export function RecordDetail({
                       </p>
                     )}
                     {r.photos.length > 0 && (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
+                      <div className="grid grid-cols-3 gap-2.5 pt-2">
                         {r.photos.map((p) => (
                           <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
                             <img src={p.url} alt={p.name} className="h-24 w-full rounded-xl object-cover border shadow-sm" style={{ borderColor: C.line }} />
@@ -301,7 +301,7 @@ export function RecordDetail({
                       </div>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-4 justify-center">
+                  <div className="flex gap-4 justify-center">
                     <BodyDiagram marks={r.marks} fixedSide="front" />
                     <BodyDiagram marks={r.marks} fixedSide="back" />
                   </div>
@@ -338,7 +338,7 @@ export function RecordDetail({
 
               {/* Refusal Waiver Details if Refused */}
               {refused && (
-                <div className="rounded-2xl border p-4 sm:p-5 space-y-4" style={{ borderColor: C.line, background: headerBg }}>
+                <div className="rounded-2xl border p-5 space-y-4" style={{ borderColor: C.line, background: headerBg }}>
                   <h3 className="eq-data text-[11px] tracking-widest uppercase font-bold" style={{ color: C.unstable }}>
                     VI. Refusal of Care Waiver (Waiver for Refusal of Management)
                   </h3>
@@ -461,9 +461,9 @@ export function RecordDetail({
 function Row({ label, value, mono }: { label: string; value?: string; mono?: boolean }) {
   const { C } = useColors();
   return (
-    <div className="flex items-start justify-between gap-3 py-1.5 border-b last:border-b-0" style={{ borderColor: C.line }}>
-      <span className="eq-display text-[12.5px] shrink-0 max-w-[46%] font-medium" style={{ color: C.textFaint }}>{label}</span>
-      <span className={(mono ? "eq-data" : "eq-display") + " text-[13px] font-semibold text-right min-w-0 break-words"} style={{ color: C.text }}>
+    <div className="flex items-start justify-between gap-4 py-1.5 border-b last:border-b-0" style={{ borderColor: C.line }}>
+      <span className="eq-display text-[12.5px] shrink-0 font-medium" style={{ color: C.textFaint }}>{label}</span>
+      <span className={(mono ? "eq-data" : "eq-display") + " text-[13px] font-semibold text-right"} style={{ color: C.text }}>
         {value || "—"}
       </span>
     </div>

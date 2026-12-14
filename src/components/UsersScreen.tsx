@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from "react";
-import { Plus, X, ToggleRight, ToggleLeft, Trash2 } from "lucide-react";
+import { Plus, X, ToggleRight, ToggleLeft, Trash2, Copy, KeyRound } from "lucide-react";
 import { useColors } from "./ThemeContext";
 import { UserAccount, AuditEvent } from "../types/epcr";
 import { initials, fmtStamp } from "../utils/epcr";
@@ -25,7 +25,7 @@ export function UsersScreen({
   users,
   setUsers,
   audit,
-  logEvent,
+  onAuditChange,
   me,
   toast,
   saveUserApi,
@@ -35,12 +35,13 @@ export function UsersScreen({
   users: UserAccount[];
   setUsers: React.Dispatch<React.SetStateAction<UserAccount[]>>;
   audit: AuditEvent[];
-  logEvent: (action: string, detail: string) => void;
+  /** Audit events are written by Postgres triggers / Edge Functions; this just re-reads them. */
+  onAuditChange: () => void | Promise<void>;
   me: UserAccount;
   toast: (msg: string, t?: "success" | "warn" | "info") => void;
-  saveUserApi: (user: { name: string; email: string; role: string; actor: string }) => Promise<UserAccount>;
-  updateUserApi: (email: string, patch: Partial<UserAccount> & { actor: string }) => Promise<UserAccount>;
-  removeUserApi: (email: string, actor: string) => Promise<void>;
+  saveUserApi: (user: { name: string; email: string; role: string; actor?: string }) => Promise<UserAccount>;
+  updateUserApi: (email: string, patch: Partial<UserAccount> & { actor?: string }) => Promise<UserAccount>;
+  removeUserApi: (email: string, actor?: string) => Promise<void>;
 }) {
   const { C, G, isDark } = useColors();
   const [tab, setTab] = useState<"Accounts" | "Audit log">("Accounts");
@@ -49,6 +50,8 @@ export function UsersScreen({
   const [newRole, setNewRole] = useState<"User" | "Administrator">("User");
   const [newEmail, setNewEmail] = useState("");
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  // Shown once: the server never stores or returns a temporary password again.
+  const [issued, setIssued] = useState<{ name: string; email: string; password: string } | null>(null);
 
   const headerBg = isDark ? "rgba(255,255,255,0.03)" : "#f6f8f2";
   const rowHover = isDark ? "rgba(255,255,255,0.04)" : "#f6f8f2";
@@ -58,10 +61,10 @@ export function UsersScreen({
     try {
       await updateUserApi(u.email, { status: next, actor: me.name });
       setUsers((prev) => prev.map((x) => (x.email === u.email ? { ...x, status: next } : x)));
-      logEvent(next === "Active" ? "Account activated" : "Account deactivated", u.name);
+      void onAuditChange();
       toast(`${u.name} set to ${next}.`, next === "Active" ? "success" : "warn");
     } catch {
-      toast("Failed to update status on server.", "warn");
+      toast("Failed to update status.", "warn");
     }
   };
 
@@ -69,7 +72,7 @@ export function UsersScreen({
     try {
       await updateUserApi(u.email, { role, actor: me.name });
       setUsers((prev) => prev.map((x) => (x.email === u.email ? { ...x, role } : x)));
-      logEvent("Role changed", `${u.name}: ${u.role} → ${role}`);
+      void onAuditChange();
       toast(`${u.name} is now ${role}.`, "info");
     } catch {
       toast("Failed to change role on server.", "warn");
@@ -81,7 +84,7 @@ export function UsersScreen({
       await removeUserApi(u.email, me.name);
       setUsers((prev) => prev.map((x) => (x.email === u.email ? { ...x, status: "Removed" } : x)));
       setConfirmRemove(null);
-      logEvent("Account removed", `${u.name} (soft delete — records stay attributable)`);
+      void onAuditChange();
       toast(`${u.name} removed. Historical records remain preserved.`, "warn");
     } catch {
       toast("Failed to remove user on server.", "warn");
@@ -103,8 +106,11 @@ export function UsersScreen({
         actor: me.name,
       });
       setUsers((prev) => [...prev, saved]);
-      logEvent("Account created", `${newName.trim()} (${newRole})`);
-      toast(`${newName.trim()} added. Temporary password: Welcome@2026`);
+      void onAuditChange();
+      if (saved.temporaryPassword) {
+        setIssued({ name: saved.name, email: saved.email, password: saved.temporaryPassword });
+      }
+      toast(`${newName.trim()} added.`);
       setNewName("");
       setNewEmail("");
       setNewRole("User");
@@ -136,10 +142,51 @@ export function UsersScreen({
         }
       />
 
+      {tab === "Accounts" && issued && (
+        <div className="px-8 pt-6">
+          <div
+            className="rounded-xl border p-4 flex flex-wrap items-center gap-4"
+            style={{ background: G.brandSoft, borderColor: C.lineStrong }}
+          >
+            <KeyRound size={18} style={{ color: C.brand }} className="shrink-0" />
+            <div className="flex-1 min-w-[240px]">
+              <div className="eq-display text-[13.5px] font-semibold" style={{ color: C.text }}>
+                Temporary password for {issued.name} ({issued.email})
+              </div>
+              <div className="eq-display text-[12px] mt-0.5" style={{ color: C.textSoft }}>
+                Shown once. Share it securely; they must choose a new password at first sign-in.
+              </div>
+              <code className="eq-data text-[15px] font-bold tracking-wide select-all" style={{ color: C.brand }}>
+                {issued.password}
+              </code>
+            </div>
+            <PrimaryButton
+              icon={Copy}
+              onClick={() => {
+                navigator.clipboard?.writeText(issued.password).then(
+                  () => toast("Temporary password copied."),
+                  () => toast("Could not copy automatically; select and copy it manually.", "warn")
+                );
+              }}
+            >
+              Copy
+            </PrimaryButton>
+            <button
+              type="button"
+              onClick={() => setIssued(null)}
+              className="eq-display eq-focus text-[13px] font-semibold cursor-pointer"
+              style={{ color: C.textSoft }}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {tab === "Accounts" && showAdd && (
-        <div className="px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6">
+        <div className="px-8 pt-6">
           <SectionCard title="Register New CDRRMO User" eyebrow="Create Responder or Admin Account">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 sm:gap-5 items-end">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-5 items-end">
               <Field label="Full Name">
                 <TextInput
                   value={newName}
@@ -163,7 +210,7 @@ export function UsersScreen({
                   <option value="Administrator">Administrator</option>
                 </SelectInput>
               </Field>
-              <PrimaryButton onClick={addUser} disabled={!newName.trim() || !newEmail.trim()} style={{ justifyContent: "center" }}>
+              <PrimaryButton onClick={addUser} disabled={!newName.trim() || !newEmail.trim()}>
                 Save User
               </PrimaryButton>
             </div>
@@ -171,130 +218,14 @@ export function UsersScreen({
         </div>
       )}
 
-      <div className="p-4 sm:p-6 lg:p-8 eq-enter">
+      <div className="p-8 eq-enter">
         {tab === "Accounts" ? (
           <SectionCard
             title={`${users.filter((u) => u.status !== "Removed").length} Active Accounts`}
             eyebrow="Role-Based Access Control (RBAC)"
             noPad
           >
-            {/* Mobile Accounts card list */}
-            <div className="md:hidden">
-              {users.map((u, idx) => {
-                const removed = u.status === "Removed";
-                const self = u.email === me.email;
-                return (
-                  <div
-                    key={u.email}
-                    className="p-4 space-y-3"
-                    style={{
-                      borderBottom: idx < users.length - 1 ? `1px solid ${C.line}` : "none",
-                      opacity: removed ? 0.55 : 1,
-                    }}
-                  >
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-sm"
-                          style={{
-                            background: u.status === "Active" ? G.brand : isDark ? "#2a3818" : "#c0c8b0",
-                          }}
-                        >
-                          {initials(u.name)}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="eq-display text-[13.5px] font-semibold truncate" style={{ color: u.status === "Active" ? C.text : C.textFaint }}>
-                            {u.name}
-                            {self && <span className="ml-1.5 text-[11px] font-medium" style={{ color: C.textFaint }}>(you)</span>}
-                          </div>
-                          <div className="eq-data text-[11.5px] truncate" style={{ color: C.textSoft }}>{u.email}</div>
-                          <div className="eq-data text-[11px] mt-0.5" style={{ color: C.textFaint }}>Last active: {u.last}</div>
-                        </div>
-                      </div>
-                      <Badge
-                        tone={
-                          u.status === "Active"
-                            ? "stable"
-                            : u.status === "Removed"
-                            ? "critical"
-                            : "neutral"
-                        }
-                      >
-                        {u.status}
-                      </Badge>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      {removed || self ? (
-                        <span
-                          className="eq-display text-[12px] rounded-full px-3 py-1 font-semibold"
-                          style={{ background: G.brandSoft, color: ROLE_COLORS[u.role] || C.textSoft }}
-                        >
-                          {u.role}
-                        </span>
-                      ) : (
-                        <div className="w-40">
-                          <SelectInput
-                            value={u.role}
-                            aria-label={`Role for ${u.name}`}
-                            onChange={(e) => changeRole(u, e.target.value as "User" | "Administrator")}
-                          >
-                            <option value="User">User</option>
-                            <option value="Administrator">Administrator</option>
-                          </SelectInput>
-                        </div>
-                      )}
-
-                      {!removed && !self && (
-                        confirmRemove === u.email ? (
-                          <div className="flex items-center gap-1.5 ml-auto">
-                            <button
-                              onClick={() => remove(u)}
-                              className="eq-display eq-focus text-[12px] font-semibold rounded-xl px-3 min-h-[38px] text-white cursor-pointer"
-                              style={{ background: C.critical }}
-                            >
-                              Confirm Remove
-                            </button>
-                            <button
-                              onClick={() => setConfirmRemove(null)}
-                              className="eq-display eq-focus text-[12px] font-semibold rounded-xl px-3 min-h-[38px] cursor-pointer"
-                              style={{ color: C.textSoft }}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1.5 ml-auto">
-                            <button
-                              onClick={() => toggleStatus(u)}
-                              className="eq-display eq-focus inline-flex items-center gap-1.5 text-[12px] font-semibold rounded-xl px-3 min-h-[38px] cursor-pointer"
-                              style={{
-                                background: u.status === "Active" ? "rgba(192,120,32,0.12)" : "rgba(42,122,66,0.12)",
-                                color: u.status === "Active" ? C.unstable : C.stable,
-                              }}
-                            >
-                              {u.status === "Active" ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
-                              {u.status === "Active" ? "Deactivate" : "Activate"}
-                            </button>
-                            <button
-                              onClick={() => setConfirmRemove(u.email)}
-                              title="Remove account"
-                              aria-label={`Remove ${u.name}`}
-                              className="eq-focus flex h-[38px] w-[38px] items-center justify-center rounded-xl cursor-pointer"
-                              style={{ background: "rgba(184,48,48,0.09)", color: C.critical }}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        )
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="hidden md:block overflow-x-auto eq-scroll">
+            <div className="overflow-x-auto eq-scroll">
               <table className="w-full">
                 <thead>
                   <tr style={{ background: headerBg, borderBottom: `1px solid ${C.line}` }}>
@@ -450,30 +381,7 @@ export function UsersScreen({
             eyebrow="Immutable Action Log · Record Edits and Security Events"
             noPad
           >
-            {/* Mobile Audit log cards */}
-            <div className="md:hidden">
-              {audit.slice(0, 100).map((a, idx) => (
-                <div
-                  key={a.id}
-                  className="p-4 space-y-1.5"
-                  style={{ borderBottom: idx < Math.min(audit.length, 100) - 1 ? `1px solid ${C.line}` : "none" }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge tone="neutral">{a.action}</Badge>
-                    <span className="eq-data text-[11px]" style={{ color: C.textFaint }}>{fmtStamp(a.at)}</span>
-                  </div>
-                  <div className="eq-display text-[13px] font-semibold" style={{ color: C.text }}>{a.actor}</div>
-                  <div className="eq-display text-[12.5px] leading-snug" style={{ color: C.textSoft }}>{a.detail}</div>
-                </div>
-              ))}
-              {audit.length === 0 && (
-                <div className="py-12 text-center eq-display text-[13px]" style={{ color: C.textFaint }}>
-                  No audit events recorded yet.
-                </div>
-              )}
-            </div>
-
-            <div className="hidden md:block overflow-x-auto eq-scroll">
+            <div className="overflow-x-auto eq-scroll">
               <table className="w-full">
                 <thead>
                   <tr style={{ background: headerBg, borderBottom: `1px solid ${C.line}` }}>
