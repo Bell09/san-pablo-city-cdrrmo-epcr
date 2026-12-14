@@ -156,8 +156,8 @@ export default function App() {
     const markActivity = () => {
       try { localStorage.setItem(ACTIVITY_KEY, String(Date.now())); } catch { /* ignore */ }
     };
-    const events: Array<keyof WindowEventMap> = ["pointerdown", "keydown", "touchstart", "click"];
-    events.forEach(event => window.addEventListener(event, markActivity, { passive: true }));
+    const events = ["pointerdown", "keydown", "touchstart", "click"];
+    events.forEach(event => window.addEventListener(event, markActivity as EventListener, { passive: true }));
     markActivity();
     const timer = window.setInterval(async () => {
       let last = Date.now();
@@ -174,7 +174,7 @@ export default function App() {
     }, 5000);
     return () => {
       window.clearInterval(timer);
-      events.forEach(event => window.removeEventListener(event, markActivity));
+      events.forEach(event => window.removeEventListener(event, markActivity as EventListener));
     };
   }, [me, resetSessionState]);
 
