@@ -326,6 +326,15 @@ export function EpcrForm({
                 </div>
               </Field>
 
+              {f.mechanisms.includes("Others") && (
+                <Field label="Others (specify)">
+                  <TextInput
+                    value={f.mechanismOther}
+                    onChange={(e) => set("mechanismOther", e.target.value)}
+                  />
+                </Field>
+              )}
+
               <div>
                 <p className="eq-display text-[11.5px] font-semibold mb-2" style={{ color: C.textFaint }}>
                   Added at CDRRMO&apos;s request <Badge tone="gold">Draft list</Badge>
@@ -341,15 +350,6 @@ export function EpcrForm({
                   ))}
                 </div>
               </div>
-
-              {f.mechanisms.includes("Others") && (
-                <Field label="Others (specify)">
-                  <TextInput
-                    value={f.mechanismOther}
-                    onChange={(e) => set("mechanismOther", e.target.value)}
-                  />
-                </Field>
-              )}
 
               <Field
                 label="Describe the injury / incident"
