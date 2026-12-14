@@ -24,11 +24,11 @@ function PillSelect({
   const { C, G } = useColors();
   const active = !String(value).startsWith("All") && value !== "";
   return (
-    <div className="relative inline-flex items-center">
+    <div className="relative inline-flex items-center max-w-full">
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="eq-focus appearance-none cursor-pointer eq-display text-[13px] font-medium pl-4 pr-8 py-2 rounded-full border transition-colors"
+        className="eq-focus appearance-none cursor-pointer eq-display text-[13px] font-medium pl-3.5 sm:pl-4 pr-8 py-2 min-h-[38px] rounded-full border transition-colors max-w-full"
         style={{
           background: active ? G.brandSoft : "transparent",
           borderColor: active ? C.brand : C.lineStrong,
@@ -135,23 +135,23 @@ export function SearchScreen({
     <div>
       <TopBar eyebrow="Search & Retrieval" title="Incident Search Engine" />
 
-      <div className="p-8 space-y-4 eq-enter">
+      <div className="p-4 sm:p-6 lg:p-8 space-y-4 eq-enter">
         {/* Main search bar */}
-        <div className="eq-card p-2 shadow-sm">
+        <div className="eq-card p-1.5 sm:p-2 shadow-sm">
           <div className="relative flex items-center">
-            <SearchIcon size={18} className="absolute left-4 shrink-0" style={{ color: C.textFaint }} />
+            <SearchIcon size={18} className="absolute left-3.5 sm:left-4 shrink-0" style={{ color: C.textFaint }} />
             <input
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search by patient name, incident ID, street landmark, or injury notes..."
-              className="eq-display w-full bg-transparent text-[14px] pl-12 pr-10 py-3 outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              placeholder="Search patient, ID, landmark, or notes..."
+              className="eq-display w-full bg-transparent text-[14px] pl-10 sm:pl-12 pr-10 py-2.5 sm:py-3 outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
               style={{ color: C.text }}
             />
             {q && (
               <button
                 onClick={() => setQ("")}
-                className="eq-focus absolute right-3 rounded-full p-1 cursor-pointer"
+                className="eq-focus absolute right-2.5 rounded-full p-1.5 cursor-pointer"
                 style={{ color: C.textFaint }}
                 title="Clear input"
               >
@@ -193,12 +193,12 @@ export function SearchScreen({
             </PillSelect>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             <input
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="eq-focus eq-display eq-date-pill text-[12px] px-3.5 py-2 rounded-full border cursor-pointer"
+              className="eq-focus eq-display eq-date-pill flex-1 min-w-0 sm:flex-none text-[12px] px-3 sm:px-3.5 py-2 min-h-[38px] rounded-full border cursor-pointer"
               style={{
                 borderColor: dateFrom ? C.brand : C.lineStrong,
                 background: dateFrom ? G.brandSoft : "transparent",
@@ -207,12 +207,12 @@ export function SearchScreen({
               }}
               title="From date"
             />
-            <span className="eq-display text-[12px]" style={{ color: C.textFaint }}>—</span>
+            <span className="eq-display text-[12px] shrink-0" style={{ color: C.textFaint }}>—</span>
             <input
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="eq-focus eq-display eq-date-pill text-[12px] px-3.5 py-2 rounded-full border cursor-pointer"
+              className="eq-focus eq-display eq-date-pill flex-1 min-w-0 sm:flex-none text-[12px] px-3 sm:px-3.5 py-2 min-h-[38px] rounded-full border cursor-pointer"
               style={{
                 borderColor: dateTo ? C.brand : C.lineStrong,
                 background: dateTo ? G.brandSoft : "transparent",
@@ -226,7 +226,7 @@ export function SearchScreen({
           {hasFilters && (
             <button
               onClick={reset}
-              className="eq-focus flex items-center gap-1.5 eq-display text-[12px] px-3.5 py-2 rounded-full border transition-colors cursor-pointer"
+              className="eq-focus flex items-center gap-1.5 eq-display text-[12px] px-3.5 py-2 min-h-[38px] rounded-full border transition-colors cursor-pointer"
               style={{ borderColor: C.lineStrong, color: C.textFaint }}
             >
               <X size={12} />
@@ -253,6 +253,7 @@ export function SearchScreen({
               openRecord={openRecord}
               editRecord={editRecord}
               setArchived={setArchived}
+              embedded
             />
           ) : (
             <div className="py-16 text-center">
