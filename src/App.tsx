@@ -280,7 +280,7 @@ export default function App() {
   return (
     <ThemeCtx.Provider value={themeValue}>
       {!me ? (
-        <LoginScreen onLogin={handleLogin} onResetPassword={requestPasswordReset} users={users} board={eocBoard} notice={notice} />
+        <LoginScreen onLogin={handleLogin} onResetPassword={requestPasswordReset} board={eocBoard} notice={notice} />
       ) : recovery || me.mustChangePassword ? (
         <ChangePasswordScreen reason={recovery ? "recovery" : "first-login"} onDone={async () => {
           setRecovery(false);
