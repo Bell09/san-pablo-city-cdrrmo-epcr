@@ -139,7 +139,7 @@ export function EpcrForm({
             ? "New Emergency Patient Care Report"
             : `Draft · ${displayId(f)}`
         }
-        title={`${isEdit ? "Edit EPCR" : "EPCR Form"} — Section ${STEPS[step].n} of VIII`}
+        title="Emergency Patient Care Report Form"
         right={
           <>
             <Badge tone={statusTone(f.status)}>{isNew ? "New · Unsaved" : f.status}</Badge>
