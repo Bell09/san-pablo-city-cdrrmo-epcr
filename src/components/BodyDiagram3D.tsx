@@ -653,7 +653,7 @@ export function BodyDiagram3D({
 
   return (
     <div
-      className="flex flex-col items-center"
+      className="flex flex-col items-center w-full"
       data-testid="body-diagram-3d"
       data-models-loaded={modelsLoaded ? "true" : "false"}
       data-model-mode={modelMode}
@@ -689,14 +689,14 @@ export function BodyDiagram3D({
       )}
 
       <div
-        className="relative rounded-xl border overflow-hidden select-none"
+        className="relative w-full rounded-xl border overflow-hidden select-none"
         style={{
           borderColor: C.lineStrong,
           background: isDark
             ? "radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 100%)"
             : "radial-gradient(circle at 50% 35%, #ffffff 0%, #eef2e8 100%)",
-          width,
-          height,
+          maxWidth: width,
+          aspectRatio: `${width} / ${height}`,
           cursor: editable ? "crosshair" : "grab",
         }}
         title={editable ? "Drag to orbit 360° · click figure to mark injury" : "Drag to orbit 360°"}
