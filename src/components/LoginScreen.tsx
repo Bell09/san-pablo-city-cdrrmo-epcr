@@ -12,11 +12,13 @@ import { Field, TextInput, PrimaryButton, GhostButton } from "./Primitives";
 
 export function LoginScreen({
   onLogin,
+  onResetPassword,
   users,
   board,
   notice,
 }: {
-  onLogin: (u: UserAccount) => void;
+  onLogin: (email: string, password: string) => Promise<void>;
+  onResetPassword: (email: string) => Promise<void>;
   users: UserAccount[];
   board: { crash: number; fire: number; medical: number };
   notice?: string;
@@ -50,22 +52,18 @@ export function LoginScreen({
     }
   }, [locked, lockUntil]);
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (locked) return;
     if (!email.trim() || !password.trim()) {
       setError("Please enter your email and password.");
       return;
     }
-    const acct = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (acct && acct.status !== "Active" && acct.password === password) {
-      setError(
-        acct.status === "Removed"
-          ? "This account has been removed. Contact your Administrator."
-          : "This account is deactivated. Contact your Administrator."
-      );
-      return;
-    }
-    if (!acct || acct.password !== password || acct.status !== "Active") {
+    setError("");
+    try {
+      await onLogin(email.trim(), password);
+      setAttempts(0);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Sign in failed. Please try again.";
       const n = attempts + 1;
       setAttempts(n);
       if (n >= MAX_ATTEMPTS) {
@@ -73,22 +71,16 @@ export function LoginScreen({
         setNow(Date.now());
         setError("");
       } else {
-        setError(
-          `Incorrect credentials. ${MAX_ATTEMPTS - n} attempt${MAX_ATTEMPTS - n === 1 ? "" : "s"} left before lockout.`
-        );
+        setError(message);
       }
-      return;
     }
-    setError("");
-    setAttempts(0);
-    onLogin(acct);
   };
 
   const fillDemo = (role: "User" | "Administrator") => {
-    const a = users.find((u) => u.role === role && u.status === "Active") || INITIAL_USERS.find((u) => u.role === role);
-    if (a) {
-      setEmail(a.email);
-      setPassword(a.password || (role === "Administrator" ? "Admin@2026" : "Responder@2026"));
+    const account = INITIAL_USERS.find((u) => u.role === role);
+    if (account) {
+      setEmail(account.email);
+      setPassword(account.password || (role === "Administrator" ? "Admin@2026" : "Responder@2026"));
       setError("");
     }
   };
@@ -360,18 +352,34 @@ export function LoginScreen({
                 </div>
               </Field>
 
+              {error && (
+                <div className="rounded-xl border px-3.5 py-2.5 text-[12.5px]" role="alert" style={{ background: "rgba(184,48,48,0.10)", color: C.critical, borderColor: "rgba(184,48,48,0.25)" }}>
+                  {error}
+                </div>
+              )}
+
               {resetSent && (
                 <div
                   className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[12.5px] border"
                   style={{ background: "rgba(42,122,66,0.12)", color: C.stable, borderColor: "rgba(42,122,66,0.25)" }}
                 >
                   <Check size={14} className="shrink-0" />
-                  <span>Password reset request logged. Please check your agency inbox.</span>
+                  <span>Password reset link sent. Please check your email inbox.</span>
                 </div>
               )}
 
               <PrimaryButton
-                onClick={() => setResetSent(true)}
+                onClick={async () => {
+                  if (!email.trim()) return;
+                  try {
+                    await onResetPassword(email.trim());
+                    setResetSent(true);
+                    setError("");
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : "Could not send reset email.");
+                    setResetSent(false);
+                  }
+                }}
                 disabled={!email.trim()}
                 style={{ width: "100%", justifyContent: "center", paddingTop: 12, paddingBottom: 12, borderRadius: 12, fontSize: 14 }}
               >
