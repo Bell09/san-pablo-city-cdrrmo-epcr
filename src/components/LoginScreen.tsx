@@ -7,7 +7,7 @@ import React, { useState, useEffect } from "react";
 import { User, Lock, Clock, AlertTriangle, Ambulance, Flame, Siren, Mail, Check } from "lucide-react";
 import { useColors } from "./ThemeContext";
 import { CDRRMO_LOGO, MAX_ATTEMPTS, LOCK_SECONDS } from "../constants/cdrrmo";
-import { Field, TextInput, PrimaryButton, GhostButton } from "./Primitives";
+import { Field, TextInput, PrimaryButton } from "./Primitives";
 
 export function LoginScreen({
   onLogin,
@@ -305,7 +305,6 @@ export function LoginScreen({
                 Sign In to CDRRMO EPCR
               </PrimaryButton>
 
-v>
             </form>
           ) : (
             <div className="space-y-4">
