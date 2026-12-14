@@ -47,15 +47,15 @@ export function SectionCard({
   return (
     <div className="eq-card overflow-hidden">
       {(title || action) && (
-        <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: C.line }}>
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-6 py-3.5 sm:py-4 border-b" style={{ borderColor: C.line }}>
+          <div className="min-w-0 flex-1">
             {eyebrow && <p className="eq-data text-[10px] tracking-[0.12em] uppercase mb-0.5 font-medium" style={{ color: C.textFaint }}>{eyebrow}</p>}
             {title && <h3 className="eq-display text-[15px] font-semibold tracking-tight" style={{ color: C.text }}>{title}</h3>}
           </div>
-          {action}
+          {action && <div className="shrink-0">{action}</div>}
         </div>
       )}
-      <div className={noPad ? "" : "p-6"}>{children}</div>
+      <div className={noPad ? "" : "p-4 sm:p-6"}>{children}</div>
     </div>
   );
 }
@@ -72,18 +72,18 @@ export function Field({ label, children, hint = "" }: { label: string; children:
 }
 
 export function TextInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={"eq-display eq-input w-full px-3 py-2 text-[13.5px] transition-shadow " + className} />;
+  return <input {...props} className={"eq-display eq-input w-full px-3 py-2.5 sm:py-2 text-[14px] sm:text-[13.5px] transition-shadow " + className} />;
 }
 
 export function TextArea({ className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} className={"eq-display eq-input w-full px-3 py-2 text-[13.5px] leading-relaxed resize-y transition-shadow " + className} />;
+  return <textarea {...props} className={"eq-display eq-input w-full px-3 py-2.5 sm:py-2 text-[14px] sm:text-[13.5px] leading-relaxed resize-y transition-shadow " + className} />;
 }
 
 export function SelectInput({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   const { C } = useColors();
   return (
     <div className="relative">
-      <select {...props} className="eq-display eq-input w-full appearance-none px-3 py-2 text-[13.5px] pr-8 transition-shadow">
+      <select {...props} className="eq-display eq-input w-full appearance-none px-3 py-2.5 sm:py-2 text-[14px] sm:text-[13.5px] pr-8 transition-shadow">
         {children}
       </select>
       <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" style={{ color: C.textFaint }} />
@@ -111,7 +111,7 @@ export function Segmented({
 }) {
   const { C } = useColors();
   return (
-    <div className="inline-flex rounded-xl border overflow-hidden p-0.5" style={{ borderColor: C.lineStrong, background: C.fieldBg }}>
+    <div className="inline-flex max-w-full overflow-x-auto rounded-xl border p-0.5" style={{ borderColor: C.lineStrong, background: C.fieldBg }}>
       {options.map((o) => {
         const active = value === o;
         const bg = tones?.[o] ?? C.brand;
@@ -120,7 +120,7 @@ export function Segmented({
             key={o}
             type="button"
             onClick={() => onChange(o)}
-            className="eq-display eq-focus eq-btn px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg"
+            className="eq-display eq-focus eq-btn px-2.5 sm:px-3.5 py-1.5 text-[12px] sm:text-[12.5px] font-semibold rounded-lg whitespace-nowrap"
             style={{
               background: active ? bg : "transparent",
               color: active ? activeTextColor : C.textSoft,
@@ -141,7 +141,7 @@ export function Toggle({ active, onClick, label }: { active: boolean; onClick: (
     <button
       onClick={onClick}
       type="button"
-      className="eq-display eq-focus eq-btn inline-flex items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-medium"
+      className="eq-display eq-focus eq-btn inline-flex items-center gap-2 rounded-xl px-3 py-2 min-h-[40px] text-left text-[12.5px] font-medium"
       style={{
         border: `1.5px solid ${active ? C.brand : C.lineStrong}`,
         background: active ? G.brandSoft : C.fieldBg,
@@ -159,7 +159,7 @@ export function Toggle({ active, onClick, label }: { active: boolean; onClick: (
       >
         {active && <Check size={10} color="#fff" strokeWidth={3} />}
       </span>
-      {label}
+      <span className="leading-snug">{label}</span>
     </button>
   );
 }
@@ -183,7 +183,7 @@ export function PrimaryButton({
       onClick={onClick}
       type="button"
       disabled={disabled}
-      className="eq-display eq-focus eq-btn eq-glow-brand inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold disabled:opacity-40 disabled:transform-none cursor-pointer"
+      className="eq-display eq-focus eq-btn eq-glow-brand inline-flex items-center gap-2 rounded-xl px-3.5 sm:px-4 py-2.5 min-h-[40px] text-[12.5px] sm:text-[13px] font-semibold disabled:opacity-40 disabled:transform-none cursor-pointer whitespace-nowrap"
       style={{ background: G.brand, color: "#fff", ...s }}
       {...props}
     >
@@ -212,7 +212,7 @@ export function GhostButton({
       onClick={onClick}
       type="button"
       disabled={disabled}
-      className="eq-display eq-focus eq-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold disabled:opacity-40 disabled:transform-none cursor-pointer"
+      className="eq-display eq-focus eq-btn inline-flex items-center gap-2 rounded-xl px-3.5 sm:px-4 py-2.5 min-h-[40px] text-[12.5px] sm:text-[13px] font-semibold disabled:opacity-40 disabled:transform-none cursor-pointer whitespace-nowrap"
       style={{ border: `1px solid ${C.lineStrong}`, background: C.fieldBg, color: C.text, ...s }}
       {...props}
     >
@@ -396,7 +396,7 @@ export function PhotoUploader({
         Attach photo
       </GhostButton>
       {photos.length > 0 && (
-        <div className="grid grid-cols-3 gap-2 mt-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-3">
           {photos.map((p) => (
             <div key={p.id} className="relative rounded-lg overflow-hidden border" style={{ borderColor: C.line }}>
               <img src={p.url} alt={p.name} className="h-20 w-full object-cover" />
@@ -404,9 +404,9 @@ export function PhotoUploader({
                 type="button"
                 aria-label={`Remove ${p.name}`}
                 onClick={() => setPhotos(photos.filter((x) => x.id !== p.id))}
-                className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white cursor-pointer"
+                className="absolute top-1 right-1 flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center rounded-full bg-black/65 text-white cursor-pointer"
               >
-                <X size={11} />
+                <X size={12} />
               </button>
             </div>
           ))}
@@ -452,7 +452,7 @@ export function useToast() {
   const borderColor = { success: C.stable, warn: C.unstable, info: C.brand };
 
   const ToastContainer = () => (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2.5 pointer-events-none">
+    <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 z-50 flex flex-col gap-2.5 pointer-events-none items-end">
       <AnimatePresence mode="popLayout">
         {toasts.map((t) => (
           <motion.div
@@ -462,8 +462,8 @@ export function useToast() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.92 }}
             transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className="eq-display pointer-events-auto flex items-center gap-3 rounded-xl px-4 py-3 text-[13px] font-medium shadow-2xl eq-card"
-            style={{ borderColor: borderColor[t.type], color: C.text, minWidth: 320 }}
+            className="eq-display pointer-events-auto flex items-center gap-3 rounded-xl px-4 py-3 text-[13px] font-medium shadow-2xl eq-card w-full sm:w-auto sm:min-w-[320px] sm:max-w-[420px]"
+            style={{ borderColor: borderColor[t.type], color: C.text }}
           >
             <span
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white text-[11px] font-bold shadow-sm"
