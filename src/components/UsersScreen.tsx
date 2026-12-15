@@ -121,7 +121,12 @@ export function UsersScreen({
       });
       setUsers((prev) => [...prev, saved]);
       logEvent("Account created", `${newName.trim()} (${newRole})`);
-      toast(`${newName.trim()} added. Temporary password: Welcome@2026`);
+      toast(
+        saved.temporaryPassword
+          ? `${newName.trim()} added. Temporary password: ${saved.temporaryPassword}`
+          : `${newName.trim()} added. They must change their password on first sign-in.`,
+        "success"
+      );
       setNewName("");
       setNewEmail("");
       setNewRole("User");
@@ -142,22 +147,14 @@ export function UsersScreen({
   const saveEditUser = async () => {
     if (!editingUser) return;
     const trimmedName = editName.trim();
-    const trimmedEmail = editEmail.trim();
-    if (!trimmedName || !trimmedEmail) {
-      toast("Full name and email are required.", "warn");
-      return;
-    }
-    if (
-      trimmedEmail.toLowerCase() !== editingUser.email.toLowerCase() &&
-      users.some((u) => u.email.toLowerCase() === trimmedEmail.toLowerCase())
-    ) {
-      toast("Another account already uses that email.", "warn");
+    if (!trimmedName) {
+      toast("Full name is required.", "warn");
       return;
     }
     try {
+      // The admin-users function supports name/role/status only; email is immutable.
       const updated = await updateUserApi(editingUser.email, {
         name: trimmedName,
-        email: trimmedEmail,
         role: editRole,
         actor: me.name,
       });
@@ -165,7 +162,7 @@ export function UsersScreen({
       if (detailUser?.email === editingUser.email) {
         setDetailUser({ ...detailUser, ...updated });
       }
-      logEvent("Account updated", `${trimmedName} (${trimmedEmail}, ${editRole})`);
+      logEvent("Account updated", `${trimmedName} (${editingUser.email}, ${editRole})`);
       toast(`${trimmedName} updated successfully.`, "success");
       setEditingUser(null);
     } catch {
@@ -249,12 +246,8 @@ export function UsersScreen({
                   placeholder="Full name"
                 />
               </Field>
-              <Field label="Official Agency Email">
-                <TextInput
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
-                  placeholder="Email address"
-                />
+              <Field label="Official Agency Email" hint="Email cannot be changed after creation">
+                <TextInput value={editEmail} disabled className="opacity-70" />
               </Field>
               <Field label="Assigned Role">
                 <SelectInput
@@ -268,7 +261,7 @@ export function UsersScreen({
               </Field>
               <PrimaryButton
                 onClick={saveEditUser}
-                disabled={!editName.trim() || !editEmail.trim()}
+                disabled={!editName.trim()}
                 style={{ justifyContent: "center" }}
               >
                 Save Changes

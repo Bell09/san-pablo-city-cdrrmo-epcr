@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Sparkles,
   Printer,
@@ -22,11 +22,11 @@ import {
 import * as XLSX from "xlsx";
 import { motion, AnimatePresence } from "motion/react";
 import { useColors } from "./ThemeContext";
-import { EpcrRecord, UserAccount } from "../types/epcr";
-import { MONTHLY_DATA, BY_BARANGAY, BARANGAYS, CATEGORIES } from "../constants/cdrrmo";
+import { EpcrRecord, UserAccount, ReportPeriod, ReportStats } from "../types/epcr";
+import { BARANGAYS, CATEGORIES } from "../constants/cdrrmo";
 import { computeOperationalMetrics } from "../utils/reports";
 import { fmtDate } from "../utils/epcr";
-import { generateNarrative } from "../api/client";
+import { fetchReportStats, generateNarrative } from "../api/client";
 import { TopBar } from "./Shell";
 import {
   Badge,
@@ -59,7 +59,25 @@ export function ReportsScreen({
   }) => void;
 }) {
   const { C, G, isDark } = useColors();
-  const [period, setPeriod] = useState<"Monthly" | "Quarterly" | "Yearly">("Monthly");
+  const [period, setPeriod] = useState<ReportPeriod>("Monthly");
+  const [stats, setStats] = useState<ReportStats | null>(null);
+
+  // Aggregates are computed in Postgres (public.report_stats); RLS scopes them to what this user may see.
+  useEffect(() => {
+    let alive = true;
+    setStats(null);
+    fetchReportStats(period)
+      .then((r) => {
+        if (alive) setStats(r);
+      })
+      .catch(() => {
+        if (alive) setStats(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [period]);
+
   const [aiState, setAiState] = useState<"idle" | "loading" | "ready" | "approved" | "failed">("idle");
   const [approvedBy, setApprovedBy] = useState("");
   const [narrative, setNarrative] = useState(
@@ -160,7 +178,9 @@ export function ReportsScreen({
     toast("Excel report (.xlsx) exported successfully.", "success");
   };
 
-  const chartData = MONTHLY_DATA[period];
+  const chartData = stats?.series ?? [];
+  const byBarangay = stats?.barangays ?? [];
+  const hotspots = byBarangay.filter((b) => b.flag);
   const totals = chartData.reduce(
     (a, d) => ({
       crash: a.crash + d.crash,
@@ -190,19 +210,8 @@ export function ReportsScreen({
   const handleGenerateNarrative = async () => {
     setAiState("loading");
     try {
-      const res = await generateNarrative({
-        period,
-        totalIncidents: periodTotal,
-        crashCount: totals.crash,
-        fireCount: totals.fire,
-        medicalCount: totals.medical,
-        topBarangays: BY_BARANGAY.map((b) => ({ barangay: b.barangay, count: b.count })),
-        severityCounts: {
-          stable: metrics.filedCount ? metrics.severity.stable : Math.round(periodTotal * 0.65),
-          unstable: metrics.filedCount ? metrics.severity.unstable : Math.round(periodTotal * 0.25),
-          critical: metrics.filedCount ? metrics.severity.critical : Math.round(periodTotal * 0.1),
-        },
-      });
+      // The edge function recomputes aggregates server-side for this period.
+      const res = await generateNarrative(period);
 
       setNarrative(res.narrative);
       setAiState("ready");
@@ -556,7 +565,7 @@ export function ReportsScreen({
           >
             <SectionCard title="Barangay Incident Frequency" eyebrow="High-Risk Hotspot Tracking">
               <div className="space-y-3.5">
-                {BY_BARANGAY.map((b, i) => (
+                {byBarangay.map((b, i) => (
                   <motion.div
                     key={b.barangay}
                     initial={{ opacity: 0, x: -10 }}
@@ -580,7 +589,7 @@ export function ReportsScreen({
                       <motion.div
                         className="h-full rounded-full"
                         initial={{ width: "0%" }}
-                        animate={{ width: `${(b.count / 20) * 100}%` }}
+                        animate={{ width: `${Math.min(100, (b.count / 20) * 100)}%` }}
                         transition={{ duration: 0.65, delay: 0.14 + i * 0.06, ease: [0.16, 1, 0.3, 1] }}
                         style={{
                           background: b.flag ? C.critical : C.brand,
@@ -590,18 +599,26 @@ export function ReportsScreen({
                   </motion.div>
                 ))}
 
-                <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ duration: 0.4, delay: 0.48, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex items-start gap-2.5 rounded-xl p-3.5 mt-2 border"
-                  style={{ background: "rgba(184,48,48,0.08)", borderColor: "rgba(184,48,48,0.2)" }}
-                >
-                  <AlertTriangle size={15} className="mt-0.5 shrink-0" color={C.critical} />
-                  <span className="eq-display text-[12px] leading-relaxed" style={{ color: C.critical }}>
-                    <strong>Preventive Action Threshold:</strong> San Roque and San Lucas exceed 15 incidents this period. Targeted traffic and safety measures recommended per PRD Section 7.5.
-                  </span>
-                </motion.div>
+                {byBarangay.length === 0 && (
+                  <p className="eq-display text-[13px] py-6 text-center" style={{ color: C.textFaint }}>
+                    No barangay statistics available for this period.
+                  </p>
+                )}
+
+                {hotspots.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.4, delay: 0.48, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex items-start gap-2.5 rounded-xl p-3.5 mt-2 border"
+                    style={{ background: "rgba(184,48,48,0.08)", borderColor: "rgba(184,48,48,0.2)" }}
+                  >
+                    <AlertTriangle size={15} className="mt-0.5 shrink-0" color={C.critical} />
+                    <span className="eq-display text-[12px] leading-relaxed" style={{ color: C.critical }}>
+                      <strong>Preventive Action Threshold:</strong> {hotspots.map((h) => `${h.barangay} (${h.count})`).join(" and ")} lead incident volume this period. Targeted traffic and safety measures recommended per PRD Section 7.5.
+                    </span>
+                  </motion.div>
+                )}
               </div>
             </SectionCard>
           </motion.div>
@@ -777,6 +794,14 @@ function SvgGroupedBarChart({
   const [hoveredSeries, setHoveredSeries] = useState<string | null>(null);
   const uid = React.useId().replace(/:/g, "");
 
+  if (data.length === 0) {
+    return (
+      <p className="eq-display text-[13px] py-10 text-center" style={{ color: C.textFaint }}>
+        No statistics available for this period.
+      </p>
+    );
+  }
+
   const W = 640;
   const H = 320;
   const padL = 42;
@@ -787,6 +812,7 @@ function SvgGroupedBarChart({
   const chartH = H - padT - padB;
 
   const maxVal = Math.max(
+    0,
     ...data.flatMap((d) => series.map((s) => Number((d as unknown as Record<string, number>)[s.dataKey]) || 0))
   );
   const stepUnit = maxVal > 120 ? 50 : maxVal > 60 ? 20 : 10;
