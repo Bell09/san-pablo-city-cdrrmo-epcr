@@ -254,26 +254,42 @@ export function Dashboard({
               <button
                 type="button"
                 onClick={() => handleFilterClick({ category: "All", status: "Draft" })}
-                className="eq-focus text-left eq-card eq-card-lift eq-stat-tile p-5 h-full transition-all duration-200 hover:scale-[1.025] active:scale-[0.98] cursor-pointer group"
+                className="eq-focus text-left eq-card eq-card-lift eq-stat-tile p-5 h-full relative overflow-hidden transition-all duration-200 hover:scale-[1.015] active:scale-[0.99] cursor-pointer group"
                 title="Click to view and edit Pending drafts"
               >
-                <div className="flex items-center justify-between mb-3">
-                  <div
-                    className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors"
-                    style={{ background: drafts.length ? "rgba(192,120,32,0.14)" : G.brandSoft }}
-                  >
-                    <Clock size={16} color={drafts.length ? C.unstable : C.brand} />
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{ background: G.pending }}
+                />
+                <div className="relative h-full flex flex-col justify-between">
+                  <div className="flex items-center justify-between mb-3">
+                    <div
+                      className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors"
+                      style={{
+                        background: drafts.length
+                          ? isDark
+                            ? "rgba(248, 113, 113, 0.18)"
+                            : "rgba(239, 68, 68, 0.16)"
+                          : G.brandSoft,
+                      }}
+                    >
+                      <Clock size={16} color={drafts.length ? (isDark ? "#fca5a5" : "#dc2626") : isDark ? C.brandBright : C.brand} />
+                    </div>
+                    <ChevronRight size={14} style={{ color: C.textFaint }} className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
                   </div>
-                  <ChevronRight size={14} style={{ color: C.textFaint }} className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                </div>
-                <div className="eq-data text-[30px] font-bold leading-none tracking-tight" style={{ color: drafts.length ? C.unstable : C.text }}>
-                  {drafts.length}
-                </div>
-                <div className="eq-display text-[12px] mt-2 font-medium" style={{ color: C.textFaint }}>
-                  {drafts.length ? "Pending drafts" : "No pending drafts"}
-                </div>
-                <div className="eq-display text-[11px] mt-1 opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: C.brand }}>
-                  View drafts →
+                  <div>
+                    <div className="flex items-baseline gap-2.5">
+                      <div className="eq-data text-[30px] font-bold leading-none tracking-tight" style={{ color: drafts.length ? (isDark ? "#fdba74" : "#ea580c") : C.text }}>
+                        {drafts.length}
+                      </div>
+                      <div className="eq-display text-[13px] font-semibold" style={{ color: isDark ? "#ffffff" : "#1c1917" }}>
+                        {drafts.length ? "Pending drafts" : "No pending drafts"}
+                      </div>
+                    </div>
+                    <div className="eq-display text-[11.5px] font-medium mt-1.5 opacity-90 group-hover:opacity-100 transition-opacity" style={{ color: isDark ? "#fed7aa" : "#ea580c" }}>
+                      View drafts →
+                    </div>
+                  </div>
                 </div>
               </button>
 
@@ -465,7 +481,6 @@ export function Dashboard({
                   { label: "New EPCR", icon: FilePlus2, k: "epcr", accent: true },
                   { label: "Records", icon: FolderOpen, k: "records" },
                   { label: "Search", icon: SearchIcon, k: "search" },
-                  { label: "Reports", icon: BarChart3, k: "reports" },
                   ...(isAdmin ? [{ label: "Users", icon: Users, k: "users" }] : []),
                 ].map((s) => (
                   <button
@@ -473,15 +488,15 @@ export function Dashboard({
                     onClick={() => setScreen(s.k)}
                     className="eq-focus eq-btn flex flex-col items-start gap-2 rounded-xl p-3 text-left cursor-pointer"
                     style={{
-                      border: `1px solid ${s.accent ? C.brand + "40" : C.line}`,
-                      background: s.accent ? G.brandSoft : isDark ? "rgba(255,255,255,0.02)" : "#fafbf7",
+                      border: `1px solid ${s.accent ? (isDark ? "rgba(74, 222, 128, 0.35)" : C.brand + "40") : C.line}`,
+                      background: s.accent ? G.brandSoft : isDark ? "rgba(255,255,255,0.035)" : "#fafbf7",
                     }}
                   >
                     <div
                       className="flex h-8 w-8 items-center justify-center rounded-lg"
-                      style={{ background: s.accent ? C.brand : C.brand + "18" }}
+                      style={{ background: s.accent ? C.brand : isDark ? "rgba(74, 222, 128, 0.14)" : C.brand + "18" }}
                     >
-                      <s.icon size={15} color={s.accent ? "#fff" : C.brand} />
+                      <s.icon size={15} color={s.accent ? "#fff" : isDark ? C.brandBright : C.brand} />
                     </div>
                     <span className="eq-display text-[12.5px] font-semibold" style={{ color: C.text }}>
                       {s.label}

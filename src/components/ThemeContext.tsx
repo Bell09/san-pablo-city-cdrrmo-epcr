@@ -33,6 +33,7 @@ export const LG = {
   fire: "linear-gradient(145deg, #d04040 0%, #8a1c1c 100%)",
   medical: "linear-gradient(145deg, #3a8850 0%, #1e5a30 100%)",
   reports: "linear-gradient(145deg, rgba(234,179,8,0.10) 0%, rgba(239,68,68,0.07) 50%, rgba(22,163,74,0.10) 100%)",
+  pending: "linear-gradient(135deg, rgba(239, 68, 68, 0.28) 0%, rgba(249, 115, 22, 0.24) 52%, rgba(251, 146, 60, 0.28) 100%)",
   loginLeft: "radial-gradient(900px circle at 12% 28%, rgba(90,150,45,0.42), transparent 58%), radial-gradient(600px circle at 88% 78%, rgba(40,90,20,0.25), transparent 50%), linear-gradient(165deg, #1a2e0c 0%, #0c1406 100%)",
 };
 
@@ -64,6 +65,7 @@ export const DG = {
   fire: "linear-gradient(145deg, #dc2626 0%, #7f1d1d 100%)",
   medical: "linear-gradient(145deg, #16a34a 0%, #14532d 100%)",
   reports: "linear-gradient(135deg, rgba(250, 204, 21, 0.16) 0%, rgba(248, 113, 113, 0.13) 50%, rgba(74, 222, 128, 0.16) 100%)",
+  pending: "linear-gradient(135deg, rgba(248, 113, 113, 0.26) 0%, rgba(249, 115, 22, 0.22) 52%, rgba(251, 146, 60, 0.24) 100%)",
   loginLeft: "radial-gradient(900px circle at 12% 28%, rgba(52, 211, 153, 0.22), transparent 58%), radial-gradient(600px circle at 88% 78%, rgba(22, 101, 52, 0.30), transparent 50%), linear-gradient(165deg, #0d1710 0%, #060a07 100%)",
 };
 
