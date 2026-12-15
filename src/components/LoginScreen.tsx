@@ -117,7 +117,7 @@ export function LoginScreen({
   };
 
   return (
-    <div className="min-h-screen flex eq-display" style={{ background: isDark ? "#090d16" : "#f0f3e6" }}>
+    <div className="min-h-screen flex eq-display" style={{ background: isDark ? "#0b0f0c" : "#f0f3e6" }}>
       {/* Left visual column with live dashboard preview */}
       <div className="hidden lg:flex w-[46%] flex-col justify-between p-12 relative overflow-hidden" style={{ background: G.loginLeft }}>
         <div

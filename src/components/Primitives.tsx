@@ -10,15 +10,24 @@ import { useColors } from "./ThemeContext";
 import { InjuryMark, PhotoAttachment } from "../types/epcr";
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "brand" | "stable" | "unstable" | "critical" | "gold" }) {
-  const { C } = useColors();
-  const map = {
-    neutral: { bg: "rgba(77,107,34,0.09)", fg: C.textSoft },
-    brand: { bg: "rgba(42,122,66,0.14)", fg: C.stable },
-    stable: { bg: "rgba(42,122,66,0.14)", fg: C.stable },
-    unstable: { bg: "rgba(192,120,32,0.15)", fg: C.unstable },
-    critical: { bg: "rgba(184,48,48,0.14)", fg: C.critical },
-    gold: { bg: "rgba(138,108,20,0.14)", fg: C.gold },
-  };
+  const { C, isDark } = useColors();
+  const map = isDark
+    ? {
+        neutral: { bg: "rgba(255,255,255,0.08)", fg: C.textSoft },
+        brand: { bg: "rgba(74,222,128,0.14)", fg: C.stable },
+        stable: { bg: "rgba(74,222,128,0.14)", fg: C.stable },
+        unstable: { bg: "rgba(251,191,36,0.16)", fg: C.unstable },
+        critical: { bg: "rgba(248,113,113,0.16)", fg: C.critical },
+        gold: { bg: "rgba(251,191,36,0.16)", fg: C.gold },
+      }
+    : {
+        neutral: { bg: "rgba(77,107,34,0.09)", fg: C.textSoft },
+        brand: { bg: "rgba(42,122,66,0.14)", fg: C.stable },
+        stable: { bg: "rgba(42,122,66,0.14)", fg: C.stable },
+        unstable: { bg: "rgba(192,120,32,0.15)", fg: C.unstable },
+        critical: { bg: "rgba(184,48,48,0.14)", fg: C.critical },
+        gold: { bg: "rgba(138,108,20,0.14)", fg: C.gold },
+      };
   const t = map[tone] || map.neutral;
   return (
     <span
@@ -136,17 +145,17 @@ export function Segmented({
 }
 
 export function Toggle({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
-  const { C, G } = useColors();
+  const { C, G, isDark } = useColors();
   return (
     <button
       onClick={onClick}
       type="button"
       className="eq-display eq-focus eq-btn inline-flex items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-medium"
       style={{
-        border: `1.5px solid ${active ? C.brand : C.lineStrong}`,
+        border: `1.5px solid ${active ? (isDark ? C.brandBright : C.brand) : C.lineStrong}`,
         background: active ? G.brandSoft : C.fieldBg,
-        color: active ? C.brand : C.textSoft,
-        boxShadow: active ? `0 0 0 3px ${C.brand}18` : "none",
+        color: active ? (isDark ? C.brandBright : C.brand) : C.textSoft,
+        boxShadow: active ? `0 0 0 3px ${isDark ? "rgba(74, 222, 128, 0.14)" : C.brand + "18"}` : "none",
       }}
     >
       <span

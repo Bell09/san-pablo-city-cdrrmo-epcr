@@ -120,9 +120,9 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext("2d")!;
   const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 124);
-  grad.addColorStop(0, "rgba(15, 23, 42, 0.42)");
-  grad.addColorStop(0.55, "rgba(15, 23, 42, 0.16)");
-  grad.addColorStop(1, "rgba(15, 23, 42, 0)");
+  grad.addColorStop(0, "rgba(11, 15, 12, 0.42)");
+  grad.addColorStop(0.55, "rgba(11, 15, 12, 0.16)");
+  grad.addColorStop(1, "rgba(11, 15, 12, 0)");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(canvas);
@@ -1302,7 +1302,7 @@ export function BodyDiagram3D({
         style={{
           borderColor: C.lineStrong,
           background: isDark
-            ? "radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 100%)"
+            ? "radial-gradient(circle at 50% 35%, #19221c 0%, #0b0f0c 100%)"
             : "radial-gradient(circle at 50% 35%, #ffffff 0%, #eef2e8 100%)",
           maxWidth: width,
           aspectRatio: `${width} / ${height}`,
@@ -1330,7 +1330,7 @@ export function BodyDiagram3D({
             className="absolute top-2 left-7 right-7 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 shadow-sm backdrop-blur-sm"
             style={{
               borderColor: INJURY_META[selectedMark.type ?? "general"].color,
-              background: isDark ? "rgba(15,23,42,0.88)" : "rgba(255,255,255,0.92)",
+              background: isDark ? "rgba(19,26,21,0.88)" : "rgba(255,255,255,0.92)",
             }}
           >
             <div className="min-w-0">
@@ -1386,7 +1386,7 @@ export function BodyDiagram3D({
             className="eq-focus absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-lg border cursor-pointer"
             style={{
               borderColor: C.lineStrong,
-              background: isDark ? "rgba(15,23,42,0.88)" : "rgba(255,255,255,0.9)",
+              background: isDark ? "rgba(19,26,21,0.88)" : "rgba(255,255,255,0.9)",
               color: C.textSoft,
             }}
           >

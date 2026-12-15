@@ -172,7 +172,7 @@ export function EpcrForm({
               : done || active
               ? C.brand
               : isDark
-              ? "#090d16"
+              ? "#0b0f0c"
               : "#eef2e8";
             const nodeFg =
               hasErr || done || active
@@ -212,7 +212,7 @@ export function EpcrForm({
                     color: nodeFg,
                     border: done || active || hasErr ? "none" : `1.5px solid ${C.lineStrong}`,
                     boxShadow: active
-                      ? `0 0 0 4px ${isDark ? "rgba(56,189,248,0.18)" : "rgba(61,107,30,0.14)"}`
+                      ? `0 0 0 4px ${isDark ? "rgba(74,222,128,0.18)" : "rgba(61,107,30,0.14)"}`
                       : "none",
                   }}
                 >

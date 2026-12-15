@@ -57,7 +57,7 @@ export function ChangePasswordScreen({
   return (
     <div
       className="min-h-screen flex items-center justify-center p-6 eq-display"
-      style={{ background: isDark ? "#090d16" : "#f0f3e6" }}
+      style={{ background: isDark ? "#0b0f0c" : "#f0f3e6" }}
     >
       <div className="w-full max-w-[420px] eq-enter-slow">
         <div className="flex items-center gap-4 mb-6 pb-5 border-b" style={{ borderColor: C.line }}>

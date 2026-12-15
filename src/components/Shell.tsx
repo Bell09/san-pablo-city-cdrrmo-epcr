@@ -114,7 +114,7 @@ export function Shell({
                   color: active ? "#fff" : C.textSoft,
                   boxShadow: active
                     ? isDark
-                      ? "0 4px 18px rgba(2,132,199,0.35)"
+                      ? "0 4px 18px rgba(34, 146, 82, 0.34)"
                       : "0 4px 14px rgba(60,100,30,0.28)"
                     : "none",
                 }}
@@ -197,7 +197,7 @@ export function TopBar({
   right?: ReactNode;
 }) {
   const { C, isDark } = useColors();
-  const topBg = isDark ? "rgba(9,13,22,0.98)" : "rgba(238,242,232,0.98)";
+  const topBg = isDark ? "rgba(11,15,12,0.92)" : "rgba(238,242,232,0.96)";
 
   return (
     <div

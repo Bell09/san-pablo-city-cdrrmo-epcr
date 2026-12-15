@@ -44,7 +44,7 @@ export function ConfirmDeleteDialog({
     >
       <div
         className="w-full max-w-[440px] rounded-2xl border p-6 shadow-2xl"
-        style={{ background: isDark ? "#131a26" : "#ffffff", borderColor: C.line }}
+        style={{ background: isDark ? "#131a15" : "#ffffff", borderColor: C.line }}
       >
         <div className="flex items-start gap-3.5">
           <span

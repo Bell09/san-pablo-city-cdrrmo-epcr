@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ThemeCtx } from "./components/ThemeContext";
+import { ThemeCtx, DC, DG } from "./components/ThemeContext";
 import { useToast } from "./components/Primitives";
 import { Shell } from "./components/Shell";
 import { LoginScreen } from "./components/LoginScreen";
@@ -43,9 +43,16 @@ import {
 // Only a timestamp lives in localStorage (for the 15-minute inactivity rule).
 // The session itself is a Supabase Auth session; credentials are never stored by the app.
 const ACTIVITY_KEY = "cdrrmo.epcr.lastActive";
+const DARK_KEY = "cdrrmo.epcr.dark.v1";
 
 export default function App() {
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(DARK_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
 
   const [me, setMe] = useState<UserAccount | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -75,6 +82,11 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
+    try {
+      localStorage.setItem(DARK_KEY, isDark ? "1" : "0");
+    } catch {
+      // storage unavailable
+    }
   }, [isDark]);
 
   const resetSessionState = useCallback(() => {
@@ -462,7 +474,7 @@ export default function App() {
       <ThemeCtx.Provider value={themeValue}>
         <div
           className="min-h-screen flex items-center justify-center eq-display text-[13px]"
-          style={{ background: isDark ? "#090d16" : "#f0f3e6", color: isDark ? "#9aa5b8" : "#5a6650" }}
+          style={{ background: isDark ? DG.page : "#f0f3e6", color: isDark ? DC.textSoft : "#5a6650" }}
         >
           Loading…
         </div>

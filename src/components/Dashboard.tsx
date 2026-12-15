@@ -433,7 +433,7 @@ export function Dashboard({
                                   : r.severity === "Unstable"
                                   ? C.unstable
                                   : C.stable,
-                              borderColor: isDark ? "#111827" : "#fff",
+                              borderColor: isDark ? "#131a15" : "#fff",
                             }}
                           />
                         </div>
