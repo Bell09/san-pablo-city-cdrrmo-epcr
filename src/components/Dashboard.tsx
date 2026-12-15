@@ -423,14 +423,22 @@ export function Dashboard({
                 </p>
               ) : (
                 <div>
-                  {recent.map((r, idx) => (
+                  {recent.map((r, idx) => {
+                    const isDraft = r.status === "Draft";
+                    const draftBg = isDark ? "rgba(251, 146, 60, 0.11)" : "rgba(251, 146, 60, 0.12)";
+                    const draftHover = isDark ? "rgba(251, 146, 60, 0.18)" : "rgba(251, 146, 60, 0.19)";
+                    return (
                     <button
                       key={r.id}
                       onClick={() => open(r)}
-                      className="eq-focus eq-row w-full flex items-center justify-between px-6 py-3.5 text-left group cursor-pointer"
-                      style={{ borderBottom: idx < recent.length - 1 ? `1px solid ${C.line}` : "none" }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = rowHover)}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = "")}
+                      className="eq-focus eq-row w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 px-4 sm:px-6 py-3.5 text-left group cursor-pointer"
+                      style={{
+                        borderBottom: idx < recent.length - 1 ? `1px solid ${C.line}` : "none",
+                        background: isDraft ? draftBg : undefined,
+                        boxShadow: isDraft ? "inset 3px 0 0 #f97316" : undefined,
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = isDraft ? draftHover : rowHover)}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = isDraft ? draftBg : "")}
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <div className="relative">
@@ -468,7 +476,8 @@ export function Dashboard({
                         <ChevronRight size={14} style={{ color: C.textFaint }} className="opacity-0 group-hover:opacity-100 transition-opacity" />
                       </div>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </SectionCard>

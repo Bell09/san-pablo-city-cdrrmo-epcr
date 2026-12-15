@@ -367,6 +367,8 @@ export function RecordsScreen({
                 {slice.map((r, idx) => {
                   const editable = canEditRecord(r, user);
                   const manage = canManageRecord(r, user);
+                  const isDraft = r.status === "Draft";
+                  const draftBg = isDark ? "rgba(251, 146, 60, 0.10)" : "rgba(251, 146, 60, 0.11)";
                   return (
                     <div
                       key={r.id}
@@ -374,6 +376,8 @@ export function RecordsScreen({
                       className="p-4 space-y-3 cursor-pointer transition-colors active:bg-black/[0.03] dark:active:bg-white/[0.03]"
                       style={{
                         borderBottom: idx < slice.length - 1 ? `1px solid ${C.line}` : "none",
+                        background: isDraft ? draftBg : undefined,
+                        boxShadow: isDraft ? "inset 3px 0 0 #f97316" : undefined,
                         opacity: r.status === "Archived" ? 0.78 : 1,
                       }}
                     >
@@ -492,17 +496,22 @@ export function RecordsScreen({
                     {slice.map((r) => {
                       const editable = canEditRecord(r, user);
                       const manage = canManageRecord(r, user);
+                      const isDraft = r.status === "Draft";
+                      const draftBg = isDark ? "rgba(251, 146, 60, 0.10)" : "rgba(251, 146, 60, 0.11)";
+                      const draftHover = isDark ? "rgba(251, 146, 60, 0.17)" : "rgba(251, 146, 60, 0.18)";
                       return (
                         <tr
                           key={r.id}
                           className="eq-row group cursor-pointer"
                           style={{
                             borderBottom: `1px solid ${C.line}`,
+                            background: isDraft ? draftBg : undefined,
+                            boxShadow: isDraft ? "inset 3px 0 0 #f97316" : undefined,
                             opacity: r.status === "Archived" ? 0.75 : 1,
                           }}
                           onClick={() => openRecord(r)}
-                          onMouseEnter={(e) => (e.currentTarget.style.background = rowHover)}
-                          onMouseLeave={(e) => (e.currentTarget.style.background = "")}
+                          onMouseEnter={(e) => (e.currentTarget.style.background = isDraft ? draftHover : rowHover)}
+                          onMouseLeave={(e) => (e.currentTarget.style.background = isDraft ? draftBg : "")}
                         >
                           <td className="py-3.5 px-4 eq-data text-[12.5px] font-bold" style={{ color: C.brand }}>
                             {r.id}

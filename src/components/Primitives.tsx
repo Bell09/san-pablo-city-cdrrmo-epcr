@@ -9,7 +9,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { useColors } from "./ThemeContext";
 import { InjuryMark, PhotoAttachment } from "../types/epcr";
 
-export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "brand" | "stable" | "unstable" | "critical" | "gold" }) {
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "brand" | "stable" | "unstable" | "critical" | "gold" | "orange" }) {
   const { C, isDark } = useColors();
   const map = isDark
     ? {
@@ -19,6 +19,7 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
         unstable: { bg: "rgba(251,191,36,0.16)", fg: C.unstable },
         critical: { bg: "rgba(248,113,113,0.16)", fg: C.critical },
         gold: { bg: "rgba(251,191,36,0.16)", fg: C.gold },
+        orange: { bg: "rgba(251,146,60,0.18)", fg: "#fb923c" },
       }
     : {
         neutral: { bg: "rgba(77,107,34,0.09)", fg: C.textSoft },
@@ -27,6 +28,7 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
         unstable: { bg: "rgba(192,120,32,0.15)", fg: C.unstable },
         critical: { bg: "rgba(184,48,48,0.14)", fg: C.critical },
         gold: { bg: "rgba(138,108,20,0.14)", fg: C.gold },
+        orange: { bg: "rgba(249,115,22,0.15)", fg: "#ea580c" },
       };
   const t = map[tone] || map.neutral;
   return (
@@ -496,6 +498,6 @@ export function severityTone(s: string): "critical" | "unstable" | "stable" {
   return "stable";
 }
 
-export function statusTone(s: string): "gold" | "neutral" | "brand" {
-  return s === "Draft" ? "gold" : s === "Archived" ? "neutral" : "brand";
+export function statusTone(s: string): "orange" | "neutral" | "brand" {
+  return s === "Draft" ? "orange" : s === "Archived" ? "neutral" : "brand";
 }
