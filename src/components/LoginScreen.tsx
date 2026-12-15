@@ -194,30 +194,50 @@ export function LoginScreen({
       </div>
 
       {/* Right sign-in form */}
-      <div className="flex-1 flex items-center justify-center p-8 lg:p-12">
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-8 lg:p-12">
         <div className="w-full max-w-[420px] eq-enter-slow">
-          {/* Mobile brand header */}
-          <div className="lg:hidden flex items-center gap-4 mb-6 pb-5 border-b" style={{ borderColor: C.line }}>
-            <img
-              src={CDRRMO_LOGO}
-              alt="CDRRMO"
-              className="h-16 w-16 shrink-0 object-contain rounded-full border border-black/10 dark:border-white/20 shadow-md"
-            />
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: isDark ? C.textSoft : "#2e7d32" }}>
-                City of San Pablo
+          {/* Mobile brand header & EOC snapshot */}
+          <div className="lg:hidden mb-6 pb-5 border-b space-y-4" style={{ borderColor: C.line }}>
+            <div className="flex items-center gap-3.5">
+              <img
+                src={CDRRMO_LOGO}
+                alt="CDRRMO"
+                className="h-14 w-14 sm:h-16 sm:w-16 shrink-0 object-contain rounded-full border border-black/10 dark:border-white/20 shadow-md"
+              />
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: isDark ? C.brandBright : "#2e7d32" }}>
+                  City of San Pablo
+                </div>
+                <div className="text-[19px] sm:text-[20px] font-extrabold tracking-tight" style={{ color: C.text }}>
+                  CDRRMO EPCR
+                </div>
+                <div className="text-[11.5px]" style={{ color: C.textSoft }}>
+                  Emergency Patient Care Report System
+                </div>
               </div>
-              <div className="text-[20px] font-extrabold tracking-tight" style={{ color: C.text }}>
-                CDRRMO EPCR
-              </div>
-              <div className="text-[11.5px]" style={{ color: C.textSoft }}>
-                Emergency Patient Care Report System
-              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { key: "crash" as const, label: "Road Crash", Icon: Ambulance, grad: G.crash },
+                { key: "fire" as const, label: "Fire Incident", Icon: Flame, grad: G.fire },
+                { key: "medical" as const, label: "Medical Aid", Icon: Siren, grad: G.medical },
+              ].map((t) => (
+                <div key={t.key} className="rounded-xl p-2.5 text-white shadow-sm" style={{ background: t.grad }}>
+                  <div className="flex items-center justify-between mb-1">
+                    <t.Icon size={13} color="#fff" />
+                    <span className="eq-data text-[18px] font-bold leading-none">
+                      {board30 ? board30[t.key] : "—"}
+                    </span>
+                  </div>
+                  <div className="eq-display text-[10.5px] font-semibold text-white/90 truncate">{t.label}</div>
+                </div>
+              ))}
             </div>
           </div>
 
           <div className="mb-7">
-            <h1 className="eq-display font-extrabold tracking-tight leading-none" style={{ color: C.text, fontSize: 30 }}>
+            <h1 className="eq-display text-[26px] sm:text-[30px] font-extrabold tracking-tight leading-none" style={{ color: C.text }}>
               {mode === "login" ? "Sign In" : "Reset Password"}
             </h1>
             <p className="eq-display mt-2" style={{ color: C.textSoft, fontSize: 13.5 }}>

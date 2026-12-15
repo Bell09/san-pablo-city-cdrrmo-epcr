@@ -170,10 +170,10 @@ export function RecordsScreen({
         }
       />
 
-      <div className="p-8 space-y-4 eq-enter">
+      <div className="p-4 sm:p-8 space-y-4 eq-enter">
         {/* Filters bar */}
-        <div className="eq-card px-5 py-4 flex items-center gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-[200px] max-w-[280px]">
+        <div className="eq-card px-4 sm:px-5 py-4 flex items-center gap-3 flex-wrap">
+          <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-[280px]">
             <SearchIcon size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: C.textFaint }} />
             <TextInput
               value={search}
@@ -186,7 +186,7 @@ export function RecordsScreen({
             />
           </div>
 
-          <div className="w-40">
+          <div className="w-full sm:w-40">
             <SelectInput
               value={filterSeverity}
               onChange={(e) => {
@@ -201,7 +201,7 @@ export function RecordsScreen({
             </SelectInput>
           </div>
 
-          <div className="w-40">
+          <div className="w-full sm:w-40">
             <SelectInput
               value={filterStatus}
               onChange={(e) => {
@@ -217,7 +217,7 @@ export function RecordsScreen({
             </SelectInput>
           </div>
 
-          <div className="w-48">
+          <div className="w-full sm:w-48">
             <SelectInput
               value={filterCategory}
               onChange={(e) => {
@@ -362,6 +362,101 @@ export function RecordsScreen({
         <SectionCard noPad>
           {filtered.length > 0 ? (
             <div>
+              {/* Mobile card layout */}
+              <div className="md:hidden">
+                {slice.map((r, idx) => {
+                  const editable = canEditRecord(r, user);
+                  const manage = canManageRecord(r, user);
+                  return (
+                    <div
+                      key={r.id}
+                      onClick={() => openRecord(r)}
+                      className="p-4 space-y-3 cursor-pointer transition-colors active:bg-black/[0.03] dark:active:bg-white/[0.03]"
+                      style={{
+                        borderBottom: idx < slice.length - 1 ? `1px solid ${C.line}` : "none",
+                        opacity: r.status === "Archived" ? 0.78 : 1,
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="eq-data text-[12.5px] font-bold" style={{ color: isDark ? C.brandBright : C.brand }}>
+                          {r.id}
+                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                          <Badge tone={severityTone(r.severity)}>{r.severity}</Badge>
+                          <Badge tone={statusTone(r.status)}>{r.status}</Badge>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold text-white shadow-sm"
+                          style={{ background: G.brand }}
+                        >
+                          {initials(r.name || "?")}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="eq-display text-[14px] font-semibold truncate" style={{ color: C.text }}>
+                            {r.name || "Unnamed patient"}
+                          </div>
+                          <div className="eq-display text-[12px] truncate" style={{ color: C.textSoft }}>
+                            {r.category} · {r.barangay || "San Pablo City"}
+                          </div>
+                          <div className="eq-data text-[11px] mt-0.5 truncate" style={{ color: C.textFaint }}>
+                            {fmtStamp(r.lastEditedAt || r.createdAt || r.date)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => openRecord(r)}
+                          className="eq-focus eq-btn flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] rounded-xl px-3 text-[12.5px] font-semibold cursor-pointer"
+                          style={{ background: G.brandSoft, color: C.text }}
+                        >
+                          <Eye size={14} /> View
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!editable}
+                          onClick={() => editRecord(r)}
+                          className="eq-focus eq-btn flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] rounded-xl px-3 text-[12.5px] font-semibold disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          style={{ background: G.brandSoft, color: C.textSoft }}
+                        >
+                          <Pencil size={14} /> {r.status === "Draft" ? "Continue" : "Edit"}
+                        </button>
+                        {r.status !== "Draft" && (
+                          <button
+                            type="button"
+                            disabled={!manage}
+                            aria-label={r.status === "Archived" ? `Restore ${r.id}` : `Archive ${r.id}`}
+                            title={r.status === "Archived" ? "Restore" : "Archive"}
+                            onClick={() => setArchived(r, r.status !== "Archived")}
+                            className="eq-focus eq-btn flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                            style={{ background: G.brandSoft, color: C.textSoft }}
+                          >
+                            {r.status === "Archived" ? <RotateCcw size={14} /> : <Archive size={14} />}
+                          </button>
+                        )}
+                        {onDelete && user.role === "Administrator" && (
+                          <button
+                            type="button"
+                            onClick={() => onDelete(r)}
+                            aria-label={`Delete ${r.id}`}
+                            title="Delete permanently"
+                            className="eq-focus eq-btn flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl cursor-pointer"
+                            style={{ background: "rgba(184,48,48,0.10)", color: C.critical }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="hidden md:block">
               <div className="overflow-x-auto eq-scroll">
                 <table className="w-full">
                   <thead>
@@ -510,7 +605,7 @@ export function RecordsScreen({
               </div>
 
               {pages > 1 && (
-                <div className="flex items-center justify-between px-5 py-3 border-t" style={{ borderColor: C.line }}>
+                <div className="hidden md:flex items-center justify-between px-5 py-3 border-t" style={{ borderColor: C.line }}>
                   <span className="eq-data text-[12px]" style={{ color: C.textFaint }}>
                     {pg * pageSize + 1}–{Math.min(sorted.length, pg * pageSize + pageSize)} of {sorted.length}
                   </span>
@@ -525,6 +620,35 @@ export function RecordsScreen({
                     </GhostButton>
                     <span className="eq-data text-[12px] font-semibold" style={{ color: C.textSoft }}>
                       Page {pg + 1} / {pages}
+                    </span>
+                    <GhostButton
+                      disabled={pg >= pages - 1}
+                      onClick={() => setPage(pg + 1)}
+                      style={{ padding: "6px 12px" }}
+                    >
+                      Next <ChevronRight size={14} />
+                    </GhostButton>
+                  </div>
+                </div>
+              )}
+              </div>
+
+              {pages > 1 && (
+                <div className="flex md:hidden items-center justify-between px-4 py-3 border-t" style={{ borderColor: C.line }}>
+                  <span className="eq-data text-[12px]" style={{ color: C.textFaint }}>
+                    {pg * pageSize + 1}–{Math.min(sorted.length, pg * pageSize + pageSize)} of {sorted.length}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <GhostButton
+                      icon={ChevronLeft}
+                      disabled={pg === 0}
+                      onClick={() => setPage(pg - 1)}
+                      style={{ padding: "6px 12px" }}
+                    >
+                      Prev
+                    </GhostButton>
+                    <span className="eq-data text-[12px] font-semibold" style={{ color: C.textSoft }}>
+                      {pg + 1} / {pages}
                     </span>
                     <GhostButton
                       disabled={pg >= pages - 1}
