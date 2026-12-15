@@ -17,7 +17,6 @@ import {
   PanelLeft,
   Menu,
   X,
-  BarChart3,
 } from "lucide-react";
 import { useColors, ThemeCtx } from "./ThemeContext";
 import { CDRRMO_LOGO } from "../constants/cdrrmo";
@@ -29,7 +28,6 @@ export const NAV = [
   { key: "epcr", label: "New EPCR", icon: FilePlus2, admin: false },
   { key: "records", label: "Patient Records", icon: FolderOpen, admin: false },
   { key: "search", label: "Search & Retrieval", icon: SearchIcon, admin: false },
-  { key: "reports", label: "Reports & Analytics", icon: BarChart3, admin: false },
   { key: "users", label: "User Management", icon: Users, admin: true },
 ];
 
