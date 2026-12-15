@@ -3,14 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ThemeCtx, DC, DG } from "./components/ThemeContext";
+import { ThemeCtx } from "./components/ThemeContext";
 import { useToast } from "./components/Primitives";
 import { Shell } from "./components/Shell";
 import { LoginScreen } from "./components/LoginScreen";
-import { ChangePasswordScreen } from "./components/ChangePasswordScreen";
-import { ConfirmDeleteDialog } from "./components/ConfirmDeleteDialog";
 import { Dashboard } from "./components/Dashboard";
 import { EpcrForm } from "./components/EpcrForm";
 import { RecordDetail } from "./components/RecordDetail";
@@ -19,30 +17,37 @@ import { SearchScreen } from "./components/SearchScreen";
 import { ReportsScreen } from "./components/ReportsScreen";
 import { UsersScreen } from "./components/UsersScreen";
 import { EpcrRecord, UserAccount, AuditEvent } from "./types/epcr";
-import { SESSION_TIMEOUT_MS } from "./constants/cdrrmo";
-import { uid, diffEpcr } from "./utils/epcr";
-import { supabase } from "./lib/supabase";
-import { subscribeToEpcrRealtime } from "./services/realtimeService";
 import {
+  INITIAL_USERS,
+  SESSION_TIMEOUT_MS,
+} from "./constants/cdrrmo";
+import {
+  buildSeedRecords,
+  uid,
+  diffEpcr,
+  isoDaysAgo,
+} from "./utils/epcr";
+import {
+  buildWsUrl,
+  LiveEvent,
+  mergeAuditEvent,
+  mergeRecordEvent,
+  mergeUserEvent,
+} from "./utils/realtime";
+import {
+  CLIENT_ID,
   fetchRecords,
-  fetchNextControlNo,
-  createRecord,
-  updateRecord,
-  setRecordStatus,
-  deleteRecord,
-  fetchMyProfile,
+  saveRecord as apiSaveRecord,
+  archiveRecord as apiArchiveRecord,
   fetchUsers,
-  fetchAudit,
-  fetchPublicEocBoardStats,
   saveUser as apiSaveUser,
   updateUser as apiUpdateUser,
   removeUser as apiRemoveUser,
-  signOut,
+  fetchAudit,
 } from "./api/client";
 
-// Only a timestamp lives in localStorage (for the 15-minute inactivity rule).
-// The session itself is a Supabase Auth session; credentials are never stored by the app.
-const ACTIVITY_KEY = "cdrrmo.epcr.lastActive";
+const STORE_KEY = "cdrrmo.epcr.store.v3";
+const SESSION_KEY = "cdrrmo.epcr.session.v3";
 const DARK_KEY = "cdrrmo.epcr.dark.v1";
 
 export default function App() {
@@ -54,31 +59,53 @@ export default function App() {
     }
   });
 
-  const [me, setMe] = useState<UserAccount | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [recovery, setRecovery] = useState(false);
+  // Initial local state as fallback
+  const [records, setRecords] = useState<EpcrRecord[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.records) return parsed.records;
+      }
+    } catch {
+      // fallback
+    }
+    return buildSeedRecords();
+  });
 
-  const [records, setRecords] = useState<EpcrRecord[]>([]);
-  const [users, setUsers] = useState<UserAccount[]>([]);
+  const [users, setUsers] = useState<UserAccount[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.users) return parsed.users;
+      }
+    } catch {
+      // fallback
+    }
+    return INITIAL_USERS;
+  });
+
   const [audit, setAudit] = useState<AuditEvent[]>([]);
-  const [loadError, setLoadError] = useState("");
-  const [reloadTick, setReloadTick] = useState(0);
-  const [eocBoard, setEocBoard] = useState<{ crash: number; fire: number; medical: number }>({ crash: 0, fire: 0, medical: 0 });
+
+  const [sessionEmail, setSessionEmail] = useState<string>(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+      if (s && Date.now() - s.lastActive < SESSION_TIMEOUT_MS) {
+        return s.email;
+      }
+    } catch {
+      // no session
+    }
+    return "";
+  });
 
   const [notice, setNotice] = useState("");
   const [screen, setScreen] = useState("dashboard");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const savingRef = useRef(false);
-  const [pendingDelete, setPendingDelete] = useState<EpcrRecord | null>(null);
-  const [deleting, setDeleting] = useState(false);
 
   const themeValue = useMemo(() => ({ isDark, toggle: () => setIsDark((d) => !d) }), [isDark]);
   const { show: toast, ToastContainer } = useToast();
-  const toastRef = useRef(toast);
-
-  useEffect(() => {
-    toastRef.current = toast;
-  }, [toast]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
@@ -89,158 +116,129 @@ export default function App() {
     }
   }, [isDark]);
 
-  const resetSessionState = useCallback(() => {
-    setMe(null);
-    setRecords([]);
-    setUsers([]);
-    setAudit([]);
-    setLoadError("");
-    setRecovery(false);
-    setScreen("dashboard");
-    setSelectedId(null);
+  const me = users.find((u) => u.email === sessionEmail && u.status === "Active") ?? null;
+  const meRef = useRef<UserAccount | null>(me);
+  meRef.current = me;
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+
+  // Sync from backend server on mount & live WebSocket push across devices
+  useEffect(() => {
+    let mounted = true;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: number | undefined;
+    let attempt = 0;
+    let hasConnectedBefore = false;
+
+    async function loadData() {
+      try {
+        const [serverRecs, serverUsers, serverAudit] = await Promise.all([
+          fetchRecords().catch(() => null),
+          fetchUsers().catch(() => null),
+          fetchAudit().catch(() => null),
+        ]);
+
+        if (mounted) {
+          if (serverRecs && serverRecs.length > 0) setRecords(serverRecs);
+          if (serverUsers && serverUsers.length > 0) setUsers(serverUsers);
+          if (serverAudit && serverAudit.length > 0) setAudit(serverAudit);
+        }
+      } catch (err) {
+        console.warn("Could not sync with backend on initial load:", err);
+      }
+    }
+
+    function connectWs() {
+      if (!mounted) return;
+      try {
+        ws = new WebSocket(buildWsUrl(window.location));
+      } catch {
+        return;
+      }
+
+      ws.onopen = () => {
+        attempt = 0;
+        if (hasConnectedBefore) {
+          loadData();
+        }
+        hasConnectedBefore = true;
+      };
+
+      ws.onmessage = (ev) => {
+        if (!mounted) return;
+        try {
+          const msg = JSON.parse(ev.data) as LiveEvent;
+          if (msg.type === "record:upserted") {
+            setRecords((prev) => mergeRecordEvent(prev, msg.record));
+            const currentMe = meRef.current;
+            if (
+              msg.originClientId !== CLIENT_ID &&
+              currentMe &&
+              (currentMe.role === "Administrator" || msg.record.ownerEmail === currentMe.email)
+            ) {
+              toastRef.current(
+                `${msg.record.id} (${msg.record.status}) updated by ${msg.record.lastEditedBy || msg.record.ownerName}`,
+                "info"
+              );
+            }
+          } else if (msg.type === "user:upserted") {
+            setUsers((prev) => mergeUserEvent(prev, msg.user));
+          } else if (msg.type === "audit:created") {
+            setAudit((prev) => mergeAuditEvent(prev, msg.event));
+          }
+        } catch {
+          // ignore malformed messages
+        }
+      };
+
+      ws.onclose = () => {
+        if (!mounted) return;
+        const delay = Math.min(10000, 1000 * 2 ** attempt);
+        attempt += 1;
+        reconnectTimer = window.setTimeout(connectWs, delay);
+      };
+
+      ws.onerror = () => {
+        ws?.close();
+      };
+    }
+
+    loadData();
+    connectWs();
+
+    return () => {
+      mounted = false;
+      if (reconnectTimer !== undefined) clearTimeout(reconnectTimer);
+      ws?.close();
+    };
+  }, []);
+
+  // Persist locally for offline reliability
+  useEffect(() => {
     try {
-      localStorage.removeItem(ACTIVITY_KEY);
+      localStorage.setItem(STORE_KEY, JSON.stringify({ records, users, audit }));
+    } catch {
+      // storage quota
+    }
+  }, [records, users, audit]);
+
+  const logEvent = (action: string, detail: string, actor = me?.name ?? "System") => {
+    const event: AuditEvent = { id: uid(), at: new Date().toISOString(), actor, action, detail };
+    setAudit((prev) => [event, ...prev].slice(0, 300));
+  };
+
+  const logout = (reason = "") => {
+    if (me) logEvent("Sign out", reason || "User signed out", me.name);
+    try {
+      localStorage.removeItem(SESSION_KEY);
     } catch {
       // ignore
     }
-  }, []);
-
-  // Restore an existing Supabase session on load, and react to auth events.
-  useEffect(() => {
-    let alive = true;
-
-    const loadProfile = async () => {
-      try {
-        const profile = await fetchMyProfile();
-        if (!alive) return;
-        if (profile && profile.status === "Active") {
-          setMe(profile);
-        } else {
-          if (profile) await signOut();
-          setMe(null);
-        }
-      } catch {
-        if (alive) setMe(null);
-      } finally {
-        if (alive) setAuthReady(true);
-      }
-    };
-
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) void loadProfile();
-      else if (alive) setAuthReady(true);
-    });
-
-    // Keep this callback synchronous: no Supabase calls inside it.
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setRecovery(true);
-      if (event === "SIGNED_OUT") resetSessionState();
-    });
-
-    return () => {
-      alive = false;
-      sub.subscription.unsubscribe();
-    };
-  }, [resetSessionState]);
-
-  // The login screen receives aggregate counts only; no patient-level data is exposed.
-  const refreshEocBoard = useCallback(async () => {
-    try {
-      setEocBoard(await fetchPublicEocBoardStats());
-    } catch {
-      // Keep the last successful counts visible if the network is temporarily unavailable.
-    }
-  }, []);
-
-  useEffect(() => {
-    void refreshEocBoard();
-    const timer = window.setInterval(() => void refreshEocBoard(), 60_000);
-    return () => window.clearInterval(timer);
-  }, [refreshEocBoard]);
-
-  const refreshAudit = useCallback(async () => {
-    if (me?.role !== "Administrator") return;
-    try {
-      setAudit(await fetchAudit());
-    } catch {
-      // non-critical
-    }
-  }, [me?.role]);
-
-  // Load data once signed in. Row Level Security decides what each role receives.
-  useEffect(() => {
-    if (!me) return;
-    let alive = true;
-    (async () => {
-      setLoadError("");
-      try {
-        const recs = await fetchRecords();
-        if (alive) setRecords(recs);
-      } catch (e) {
-        if (alive) setLoadError(e instanceof Error ? e.message : "Could not load records.");
-      }
-      if (me.role === "Administrator") {
-        const [u, a] = await Promise.all([fetchUsers().catch(() => null), fetchAudit().catch(() => null)]);
-        if (!alive) return;
-        if (u) setUsers(u);
-        if (a) setAudit(a);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [me?.id, me?.role, reloadTick]);
-
-  const logout = useCallback(
-    async (reason = "") => {
-      setNotice(reason);
-      await signOut(); // fires SIGNED_OUT -> resetSessionState
-      resetSessionState();
-    },
-    [resetSessionState]
-  );
-
-  // Supabase Realtime: use database events as signals, then reload through the
-  // existing RLS-protected API instead of trusting patient data in event payloads.
-  useEffect(() => {
-    if (!me?.id) return;
-
-    return subscribeToEpcrRealtime({
-      userId: me.id,
-      userName: me.name,
-      onChange: ({ tables, hasRemoteChange }) => {
-        // Refresh records, admin user lists, audit data, and mounted analytics.
-        setReloadTick((tick) => tick + 1);
-
-        // Re-check the current account if a profile changes. A deactivated account
-        // must not remain signed in with a stale client-side profile.
-        if (tables.includes("profiles")) {
-          void fetchMyProfile()
-            .then((profile) => {
-              if (!profile || profile.status !== "Active") {
-                void logout("Your account status changed. Please contact your Administrator.");
-              } else {
-                setMe(profile);
-              }
-            })
-            .catch(() => {
-              // Do not sign out on a temporary network failure.
-            });
-        }
-
-        void refreshEocBoard();
-        if (hasRemoteChange) {
-          toastRef.current("Another user made changes. The latest authorized data has been loaded.", "info");
-        }
-      },
-      onReconnected: () => {
-        // Realtime does not replay missed events; refetch the database source of truth.
-        setReloadTick((tick) => tick + 1);
-        void refreshEocBoard();
-        toastRef.current("Connection restored. Your data is being synchronized.", "info");
-      },
-    });
-  }, [me?.id, me?.name, logout, refreshEocBoard]);
+    setNotice(reason);
+    setSessionEmail("");
+    setScreen("dashboard");
+    setSelectedId(null);
+  };
 
   // Inactivity timeout watcher (15 minutes per PRD 7.1)
   useEffect(() => {
@@ -248,7 +246,7 @@ export default function App() {
 
     const touch = () => {
       try {
-        localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ email: me.email, lastActive: Date.now() }));
       } catch {
         // ignore
       }
@@ -267,9 +265,13 @@ export default function App() {
     evs.forEach((e) => window.addEventListener(e, onActivity));
 
     const timer = setInterval(() => {
-      const last = Number(localStorage.getItem(ACTIVITY_KEY) || 0);
-      if (!last || Date.now() - last > SESSION_TIMEOUT_MS) {
-        void logout("You were automatically signed out after 15 minutes of inactivity.");
+      try {
+        const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+        if (!s || Date.now() - s.lastActive > SESSION_TIMEOUT_MS) {
+          logout("You were automatically signed out after 15 minutes of inactivity.");
+        }
+      } catch {
+        // ignore
       }
     }, 15000);
 
@@ -277,33 +279,50 @@ export default function App() {
       evs.forEach((e) => window.removeEventListener(e, onActivity));
       clearInterval(timer);
     };
-  }, [me?.id, logout]);
+  }, [me?.email]);
 
-  const handleLogin = (profile: UserAccount) => {
+  const board30 = useMemo(() => {
+    const cutoff = isoDaysAgo(30);
+    const live = records.filter((r) => r.status !== "Draft" && r.date >= cutoff);
+    const c = (k: string) => live.filter((r) => r.category === k).length;
+    return {
+      crash: c("Road Crash"),
+      fire: c("Fire Incident"),
+      medical: c("Medical Assistance"),
+    };
+  }, [records]);
+
+  const handleLogin = (a: UserAccount) => {
+    setUsers((us) =>
+      us.map((u) =>
+        u.email === a.email
+          ? {
+              ...u,
+              last: "Today, " + new Date().toLocaleTimeString("en-PH", { hour: "2-digit", minute: "2-digit" }),
+            }
+          : u
+      )
+    );
+    logEvent("Sign in", `Role: ${a.role}`, a.name);
     try {
-      localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ email: a.email, lastActive: Date.now() }));
     } catch {
       // ignore
     }
     setNotice("");
-    setMe(profile);
+    setSessionEmail(a.email);
     setScreen("dashboard");
   };
 
-  // RLS already scopes records: administrators receive everything, responders only their own.
-  const visibleRecords = records;
+  const nextControlNo = records.reduce((m, r) => Math.max(m, r.controlNo), 1280) + 1;
 
-  // Preview of the next control number. Asked of the database (it knows the true sequence value,
-  // including records this user cannot see); Postgres still assigns the real number on insert.
-  const [nextControlNo, setNextControlNo] = useState<number | null>(null);
-  useEffect(() => {
-    if (!me || screen !== "dashboard") return;
-    let alive = true;
-    fetchNextControlNo().then((n) => alive && setNextControlNo(n));
-    return () => {
-      alive = false;
-    };
-  }, [me?.id, screen, records.length]);
+  // RBAC scope per PRD Section 5 & 7.3:
+  // Administrators can view all records; Users view their filed records
+  const visibleRecords = useMemo(() => {
+    if (!me) return [];
+    if (me.role === "Administrator") return records;
+    return records.filter((r) => r.ownerEmail === me.email);
+  }, [records, me]);
 
   const selectedRecord = records.find((r) => r.id === selectedId) ?? null;
 
@@ -351,8 +370,7 @@ export default function App() {
   };
 
   const setArchived = async (r: EpcrRecord, archived: boolean) => {
-    if (!me || savingRef.current) return;
-    savingRef.current = true;
+    if (!me) return;
     const now = new Date().toISOString();
     const entry = {
       id: uid(),
@@ -361,56 +379,48 @@ export default function App() {
       action: archived ? "Archived" : "Restored",
       changes: [{ field: "Status", from: archived ? r.status : "Archived", to: archived ? "Archived" : "Submitted" }],
     };
-    try {
-      const saved = await setRecordStatus(
-        { ...r, history: [...r.history, entry] },
-        archived ? "Archived" : "Submitted"
-      );
-      setRecords((prev) => prev.map((x) => (x.id === saved.id ? saved : x)));
-      void refreshAudit();
-      toast(
-        `${r.id} ${archived ? "archived. It remains retrievable as read-only." : "restored successfully."}`,
-        archived ? "info" : "success"
-      );
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "Could not change the archive status.", "warn");
-    } finally {
-      savingRef.current = false;
-    }
-  };
 
-  const confirmDelete = async () => {
-    const r = pendingDelete;
-    if (!r || !me || me.role !== "Administrator" || deleting) return;
-    setDeleting(true);
-    try {
-      await deleteRecord(r);
-      setRecords((prev) => prev.filter((x) => x.id !== r.id));
-      if (selectedId === r.id) {
-        setSelectedId(null);
-        setScreen("records");
-      }
-      void refreshAudit();
-      toast(`${r.id} deleted permanently.`, "info");
-      setPendingDelete(null);
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "Could not delete the record.", "warn");
-    } finally {
-      setDeleting(false);
-    }
+    const updated = {
+      ...r,
+      status: (archived ? "Archived" : "Submitted") as EpcrRecord["status"],
+      lastEditedAt: now,
+      lastEditedBy: me.name,
+      history: [...r.history, entry],
+    };
+
+    setRecords((prev) => prev.map((x) => (x.id === r.id ? updated : x)));
+    logEvent(archived ? "Record archived" : "Record restored", r.id);
+    toast(
+      `${r.id} ${archived ? "archived. It remains retrievable as read-only." : "restored successfully."}`,
+      archived ? "info" : "success"
+    );
+
+    // Call server API
+    apiArchiveRecord(r.id, archived, me.name).catch((e) =>
+      console.warn("Backend archive error:", e)
+    );
   };
 
   const handleSave = async (form: EpcrRecord, mode: "draft" | "submit" | "edit") => {
-    if (!me || savingRef.current) return;
+    if (!me) return;
     const now = new Date().toISOString();
     const existing = records.find((r) => r.id === form.id);
+    let next: EpcrRecord = { ...form, lastEditedAt: now, lastEditedBy: me.name };
 
-    const next: EpcrRecord = {
-      ...form,
-      lastEditedAt: now,
-      lastEditedBy: me.name,
-      status: mode === "submit" ? "Submitted" : existing ? existing.status : "Draft",
-    };
+    if (!existing) {
+      const controlNo = nextControlNo;
+      next = {
+        ...next,
+        controlNo,
+        id: `SP-${new Date().getFullYear()}-${controlNo}`,
+        createdAt: now,
+        ownerEmail: me.email,
+        ownerName: me.name,
+      };
+    }
+
+    next.status =
+      mode === "submit" ? "Submitted" : mode === "edit" ? existing?.status ?? "Submitted" : "Draft";
 
     const changes = existing ? diffEpcr(existing, next) : [];
     if (existing && mode !== "submit" && changes.length === 0) {
@@ -432,31 +442,58 @@ export default function App() {
       ? "Edited"
       : "Draft saved";
 
-    next.history = [...(existing?.history ?? []), { id: uid(), at: now, by: me.name, action, changes }];
+    next.history = [
+      ...(existing?.history ?? []),
+      { id: uid(), at: now, by: me.name, action, changes },
+    ];
 
-    savingRef.current = true;
-    try {
-      // Postgres assigns id, control number, owner and timestamps (see supabase/migrations).
-      const saved = existing ? await updateRecord(next) : await createRecord(next);
-      setRecords((prev) => (existing ? prev.map((r) => (r.id === saved.id ? saved : r)) : [saved, ...prev]));
-      setSelectedId(saved.id);
-      void refreshAudit();
+    setRecords((prev) => (existing ? prev.map((r) => (r.id === next.id ? next : r)) : [next, ...prev]));
+    logEvent(
+      `Record ${action.toLowerCase()}`,
+      `${next.id}${changes.length ? ` (${changes.length} field(s) updated)` : ""}`
+    );
 
-      if (mode === "draft") {
-        toast(`Draft ${saved.id} saved.`, "success");
-        return;
-      }
-      toast(
-        mode === "submit"
-          ? `EPCR ${saved.id} submitted successfully to registry.`
-          : `Changes to ${saved.id} saved with full history audit trail.`
-      );
-      setScreen("detail");
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "Could not save the record.", "warn");
-    } finally {
-      savingRef.current = false;
+    // Sync to backend
+    apiSaveRecord(next).catch((e) => console.warn("Backend record save warning:", e));
+
+    if (mode === "draft") {
+      toast(`Draft ${next.id} saved.`, "success");
+      setSelectedId(next.id);
+      return;
     }
+
+    toast(
+      mode === "submit"
+        ? `EPCR ${next.id} submitted successfully to registry.`
+        : `Changes to ${next.id} saved with full history audit trail.`
+    );
+    setSelectedId(next.id);
+    setScreen("detail");
+  };
+
+  const handleAutoSave = (form: EpcrRecord) => {
+    if (!me) return;
+    const now = new Date().toISOString();
+    setRecords((prev) => {
+      const existing = prev.find((r) => r.id === form.id);
+      const next: EpcrRecord = existing
+        ? { ...form, status: "Draft", lastEditedAt: now, lastEditedBy: me.name }
+        : {
+            ...form,
+            status: "Draft",
+            createdAt: now,
+            lastEditedAt: now,
+            lastEditedBy: me.name,
+            ownerEmail: me.email,
+            ownerName: me.name,
+            history: [
+              ...(form.history ?? []),
+              { id: uid(), at: now, by: me.name, action: "Auto-saved (draft)", changes: [] },
+            ],
+          };
+      apiSaveRecord(next).catch((e) => console.warn("Auto-save warning:", e));
+      return existing ? prev.map((r) => (r.id === next.id ? next : r)) : [next, ...prev];
+    });
   };
 
   const listActions = {
@@ -464,68 +501,22 @@ export default function App() {
     openRecord,
     editRecord,
     setArchived,
-    onDelete: me?.role === "Administrator" ? (r: EpcrRecord) => setPendingDelete(r) : undefined,
   };
 
   const active = me && screen === "users" && me.role !== "Administrator" ? "dashboard" : screen;
 
-  if (!authReady) {
-    return (
-      <ThemeCtx.Provider value={themeValue}>
-        <div
-          className="min-h-screen flex items-center justify-center eq-display text-[13px]"
-          style={{ background: isDark ? DG.page : "#f0f3e6", color: isDark ? DC.textSoft : "#5a6650" }}
-        >
-          Loading…
-        </div>
-      </ThemeCtx.Provider>
-    );
-  }
-
-  // Arrived from a password-reset email, or signed in with an administrator-issued temporary password.
-  if (recovery || (me && me.mustChangePassword)) {
-    return (
-      <ThemeCtx.Provider value={themeValue}>
-        <ChangePasswordScreen
-          reason={recovery ? "recovery" : "first-login"}
-          onDone={async () => {
-            setRecovery(false);
-            const profile = await fetchMyProfile();
-            if (profile && profile.status === "Active") setMe(profile);
-          }}
-          onCancel={() => void logout("")}
-        />
-      </ThemeCtx.Provider>
-    );
-  }
-
   return (
     <ThemeCtx.Provider value={themeValue}>
       {!me ? (
-        <LoginScreen onLogin={handleLogin} notice={notice} board={eocBoard} />
+        <LoginScreen onLogin={handleLogin} users={users} board={board30} notice={notice} />
       ) : (
         <>
           <Shell
             screen={active === "edit" ? "records" : active}
             setScreen={go}
             user={me}
-            onLogout={() => void logout("")}
+            onLogout={() => logout("You have signed out.")}
           >
-            {loadError && (
-              <div
-                role="alert"
-                className="mx-8 mt-6 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-[13px]"
-                style={{ background: "rgba(184,48,48,0.10)", color: "#b83030", borderColor: "rgba(184,48,48,0.25)" }}
-              >
-                <span>{loadError}</span>
-                <button
-                  className="font-semibold underline cursor-pointer"
-                  onClick={() => setReloadTick((t) => t + 1)}
-                >
-                  Retry
-                </button>
-              </div>
-            )}
             <AnimatePresence mode="wait">
               <motion.div
                 key={active + (selectedId && (active === "detail" || active === "edit") ? `-${selectedId}` : "")}
@@ -550,10 +541,12 @@ export default function App() {
 
                 {active === "epcr" && (
                   <EpcrForm
-                    key={`new-${selectedId ?? "blank"}`}
+                    key="new"
                     initial={selectedRecord && screen === "epcr" ? selectedRecord : null}
                     user={me}
+                    nextControlNo={nextControlNo}
                     onSave={handleSave}
+                    onAutoSave={handleAutoSave}
                     onCancel={() => go("records")}
                     toast={toast}
                   />
@@ -564,7 +557,9 @@ export default function App() {
                     key={`edit-${selectedRecord.id}`}
                     initial={selectedRecord}
                     user={me}
+                    nextControlNo={nextControlNo}
                     onSave={handleSave}
+                    onAutoSave={handleAutoSave}
                     onCancel={() => setScreen("detail")}
                     toast={toast}
                   />
@@ -591,10 +586,11 @@ export default function App() {
 
                 {active === "reports" && (
                   <ReportsScreen
-                    key={reloadTick}
+                    records={visibleRecords}
                     toast={toast}
                     user={me}
                     onFilterCategory={(category) => navigateToSearch({ category })}
+                    onNavigateToRecords={navigateToRecords}
                   />
                 )}
 
@@ -603,7 +599,7 @@ export default function App() {
                     users={users}
                     setUsers={setUsers}
                     audit={audit}
-                    onAuditChange={refreshAudit}
+                    logEvent={logEvent}
                     me={me}
                     toast={toast}
                     saveUserApi={apiSaveUser}
@@ -619,21 +615,12 @@ export default function App() {
                     onBack={() => setScreen("records")}
                     onEdit={() => editRecord(selectedRecord)}
                     onArchive={(a) => setArchived(selectedRecord, a)}
-                    onDelete={me.role === "Administrator" ? () => setPendingDelete(selectedRecord) : undefined}
                     toast={toast}
                   />
                 )}
               </motion.div>
             </AnimatePresence>
           </Shell>
-          {pendingDelete && (
-            <ConfirmDeleteDialog
-              record={pendingDelete}
-              busy={deleting}
-              onConfirm={() => void confirmDelete()}
-              onCancel={() => setPendingDelete(null)}
-            />
-          )}
           <ToastContainer />
         </>
       )}

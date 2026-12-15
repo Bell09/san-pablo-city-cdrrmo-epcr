@@ -3,77 +3,221 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
+import {
+  Sparkles,
+  Printer,
+  Check,
+  AlertTriangle,
+  MapPin,
+  Activity,
+  Ambulance,
+  Clock,
+  ShieldAlert,
+  Stethoscope,
+  ChevronRight,
+  FileSpreadsheet,
+  FileText,
+} from "lucide-react";
+import * as XLSX from "xlsx";
 import { motion, AnimatePresence } from "motion/react";
-import { Sparkles, Printer, Check, AlertTriangle, MapPin } from "lucide-react";
 import { useColors } from "./ThemeContext";
-import { UserAccount, ReportPeriod, ReportStats } from "../types/epcr";
-import { generateNarrative, fetchReportStats } from "../api/client";
+import { EpcrRecord, UserAccount } from "../types/epcr";
+import { MONTHLY_DATA, BY_BARANGAY, BARANGAYS, CATEGORIES } from "../constants/cdrrmo";
+import { computeOperationalMetrics } from "../utils/reports";
+import { fmtDate } from "../utils/epcr";
+import { generateNarrative } from "../api/client";
 import { TopBar } from "./Shell";
-import { GhostButton, PrimaryButton, SectionCard } from "./Primitives";
+import {
+  Badge,
+  Field,
+  GhostButton,
+  PrimaryButton,
+  SectionCard,
+  SelectInput,
+  TextInput,
+  severityTone,
+  statusTone,
+} from "./Primitives";
 
 export function ReportsScreen({
+  records = [],
   toast,
   user,
   onFilterCategory,
+  onNavigateToRecords,
 }: {
+  records?: EpcrRecord[];
   toast: (msg: string, t?: "success" | "warn" | "info") => void;
   user: UserAccount;
   onFilterCategory?: (category: string) => void;
+  onNavigateToRecords?: (filters: {
+    category?: string;
+    status?: string;
+    severity?: string;
+    search?: string;
+  }) => void;
 }) {
   const { C, G, isDark } = useColors();
-  const trackBg = isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)";
-  const [period, setPeriod] = useState<ReportPeriod>("Monthly");
-  const [stats, setStats] = useState<ReportStats | null>(null);
-  const [statsError, setStatsError] = useState("");
+  const [period, setPeriod] = useState<"Monthly" | "Quarterly" | "Yearly">("Monthly");
   const [aiState, setAiState] = useState<"idle" | "loading" | "ready" | "approved" | "failed">("idle");
   const [approvedBy, setApprovedBy] = useState("");
-  const [narrative, setNarrative] = useState("");
+  const [narrative, setNarrative] = useState(
+    "In July 2026, San Pablo City CDRRMO responded to 88 emergency incidents — a 4% increase from June. Medical assistance calls constituted the largest share (51), while fire incidents decreased to 2. San Roque and San Lucas accounted for 35% of all road crash responses, continuing a three-month trend. Immediate safety signage, illuminated pedestrian crossings, and speed-calming enforcement along Maharlika Highway sectors are strongly recommended ahead of the upcoming festival holidays."
+  );
 
-  // Aggregates are computed in Postgres (public.report_stats); RLS scopes them to what this user may see.
-  useEffect(() => {
-    let alive = true;
-    setStats(null);
-    setStatsError("");
-    fetchReportStats(period)
-      .then((r) => alive && setStats(r))
-      .catch((e) => alive && setStatsError(e instanceof Error ? e.message : "Could not load statistics."));
-    return () => {
-      alive = false;
+  // Summary Report Generator & Preview state
+  const [repFrom, setRepFrom] = useState("");
+  const [repTo, setRepTo] = useState("");
+  const [repCategory, setRepCategory] = useState("All");
+  const [repBarangay, setRepBarangay] = useState("All");
+  const [generatedReport, setGeneratedReport] = useState<{
+    generatedAt: string;
+    from: string;
+    to: string;
+    category: string;
+    barangay: string;
+    items: EpcrRecord[];
+  } | null>(() => ({
+    generatedAt: new Date().toLocaleString(),
+    from: "",
+    to: "",
+    category: "All",
+    barangay: "All",
+    items: records,
+  }));
+
+  const filterForReport = (from: string, to: string, cat: string, brgy: string) =>
+    records.filter((r) => {
+      if (from && r.date < from) return false;
+      if (to && r.date > to) return false;
+      if (cat !== "All" && r.category !== cat) return false;
+      if (brgy !== "All" && r.barangay !== brgy) return false;
+      return true;
+    });
+
+  const handleGenerateSummaryReport = () => {
+    const items = filterForReport(repFrom, repTo, repCategory, repBarangay);
+    setGeneratedReport({
+      generatedAt: new Date().toLocaleString(),
+      from: repFrom,
+      to: repTo,
+      category: repCategory,
+      barangay: repBarangay,
+      items,
+    });
+    toast(`Generated summary report (${items.length} matching record${items.length === 1 ? "" : "s"}).`, "success");
+  };
+
+  const handleExportExcel = () => {
+    const scope = generatedReport ?? {
+      generatedAt: new Date().toLocaleString(),
+      from: repFrom,
+      to: repTo,
+      category: repCategory,
+      barangay: repBarangay,
+      items: filterForReport(repFrom, repTo, repCategory, repBarangay),
     };
-  }, [period]);
+    const scopeMetrics = computeOperationalMetrics(scope.items);
+    const summaryRows = [
+      { Metric: "Generated At", Value: scope.generatedAt },
+      { Metric: "Generated By", Value: user.name },
+      { Metric: "Date From", Value: scope.from || "All dates" },
+      { Metric: "Date To", Value: scope.to || "All dates" },
+      { Metric: "Incident Category", Value: scope.category },
+      { Metric: "Barangay", Value: scope.barangay },
+      { Metric: "Total Matching Records", Value: scope.items.length },
+      { Metric: "Submitted / Active EPCRs", Value: scopeMetrics.filedCount },
+      { Metric: "Pending Drafts", Value: scopeMetrics.draftCount },
+      { Metric: "Hospital Transport Rate (%)", Value: `${scopeMetrics.transportRatePct}%` },
+      { Metric: "Critical Cases", Value: scopeMetrics.severity.critical },
+      { Metric: "Unstable Cases", Value: scopeMetrics.severity.unstable },
+      { Metric: "Stable Cases", Value: scopeMetrics.severity.stable },
+      { Metric: "Executive Narrative", Value: narrative },
+    ];
+    const recordRows = scope.items.map((r) => ({
+      "Incident ID": r.id,
+      "Incident Date": r.date,
+      "Patient Name": r.name || "Unnamed patient",
+      Barangay: r.barangay || "—",
+      Category: r.category,
+      Severity: r.severity,
+      Status: r.status,
+      Disposition: r.disposition || "—",
+      Facility: r.facility || "—",
+      Responders: r.responders || r.ownerName,
+    }));
 
-  const chartData = stats?.series ?? [];
-  const totals = stats?.totals ?? { crash: 0, fire: 0, medical: 0, all: 0 };
-  const periodTotal = totals.all;
-  const barangays = stats?.barangays ?? [];
-  const maxBarangay = Math.max(1, ...barangays.map((b) => b.count));
-  const hotspots = barangays.filter((b) => b.flag);
+    const wb = XLSX.utils.book_new();
+    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+    const wsRecords = XLSX.utils.json_to_sheet(
+      recordRows.length > 0 ? recordRows : [{ Message: "No records matched the selected filters." }]
+    );
+    XLSX.utils.book_append_sheet(wb, wsSummary, "Summary");
+    XLSX.utils.book_append_sheet(wb, wsRecords, "Incident Records");
+    const stamp = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `CDRRMO-EPCR-Report-${stamp}.xlsx`);
+    toast("Excel report (.xlsx) exported successfully.", "success");
+  };
+
+  const chartData = MONTHLY_DATA[period];
+  const totals = chartData.reduce(
+    (a, d) => ({
+      crash: a.crash + d.crash,
+      fire: a.fire + d.fire,
+      medical: a.medical + d.medical,
+    }),
+    { crash: 0, fire: 0, medical: 0 }
+  );
+  const periodTotal = totals.crash + totals.fire + totals.medical;
+
+  const latestRow = chartData[chartData.length - 1];
+  const prevRow = chartData[chartData.length - 2];
+  const latestSum = latestRow ? latestRow.crash + latestRow.fire + latestRow.medical : 0;
+  const prevSum = prevRow ? prevRow.crash + prevRow.fire + prevRow.medical : 0;
+  const trendPct = prevSum > 0 ? Math.round(((latestSum - prevSum) / prevSum) * 100) : 0;
+
+  const metrics = useMemo(() => computeOperationalMetrics(records), [records]);
 
   const dist = [
     { label: "Road Crash", value: totals.crash, color: C.unstable },
     { label: "Fire Incident", value: totals.fire, color: C.critical },
     { label: "Medical Assistance", value: totals.medical, color: C.stable },
   ];
-  const distTotal = dist.reduce((sum, d) => sum + d.value, 0) || 1;
+  const distTotal = dist.reduce((s, d) => s + d.value, 0) || 1;
+  const topCategory = [...dist].sort((a, b) => b.value - a.value)[0];
 
   const handleGenerateNarrative = async () => {
     setAiState("loading");
     try {
-      // Only the period is sent; the Edge Function recomputes the statistics server-side.
-      const res = await generateNarrative(period);
+      const res = await generateNarrative({
+        period,
+        totalIncidents: periodTotal,
+        crashCount: totals.crash,
+        fireCount: totals.fire,
+        medicalCount: totals.medical,
+        topBarangays: BY_BARANGAY.map((b) => ({ barangay: b.barangay, count: b.count })),
+        severityCounts: {
+          stable: metrics.filedCount ? metrics.severity.stable : Math.round(periodTotal * 0.65),
+          unstable: metrics.filedCount ? metrics.severity.unstable : Math.round(periodTotal * 0.25),
+          critical: metrics.filedCount ? metrics.severity.critical : Math.round(periodTotal * 0.1),
+        },
+      });
+
       setNarrative(res.narrative);
       setAiState("ready");
-      if (res.source === "fallback") {
-        toast("AI service unavailable — generated a template summary from your statistics. Review before approving.", "info");
-      } else {
+      if (res.source === "gemini-2.5-flash") {
         toast("Narrative draft generated via Google Gemini AI. Review before approving.", "success");
+      } else {
+        toast("Generated executive narrative draft. Review before approving.", "info");
       }
-    } catch (e) {
+    } catch {
       setAiState("failed");
-      toast(e instanceof Error ? e.message : "AI drafting failed. You can write the narrative manually.", "warn");
+      toast("AI drafting failed. You can write the narrative manually.", "warn");
     }
   };
+
+  const trackBg = isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)";
 
   return (
     <div>
@@ -81,16 +225,16 @@ export function ReportsScreen({
         eyebrow="Periodic Analytics & Reporting"
         title="Reports & Analytics"
         right={
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <div className="flex rounded-xl border overflow-hidden p-0.5" style={{ borderColor: C.lineStrong, background: C.fieldBg }}>
               {(["Monthly", "Quarterly", "Yearly"] as const).map((p) => (
                 <button
                   key={p}
                   onClick={() => setPeriod(p)}
-                  className="eq-display eq-focus eq-btn px-3.5 py-1.5 text-[13px] font-semibold rounded-lg cursor-pointer"
+                  className="eq-display eq-focus eq-btn px-2.5 sm:px-3.5 py-1.5 text-[12px] sm:text-[13px] font-semibold rounded-lg cursor-pointer"
                   style={{
                     background: period === p ? C.brand : "transparent",
-                    color: period === p ? (isDark ? "#000000" : "#fff") : C.textSoft,
+                    color: period === p ? "#fff" : C.textSoft,
                     boxShadow: period === p ? "0 1px 4px rgba(0,0,0,0.12)" : "none",
                   }}
                 >
@@ -98,6 +242,12 @@ export function ReportsScreen({
                 </button>
               ))}
             </div>
+            <GhostButton
+              icon={FileSpreadsheet}
+              onClick={handleExportExcel}
+            >
+              Export Excel
+            </GhostButton>
             <GhostButton
               icon={Printer}
               onClick={() => {
@@ -111,7 +261,270 @@ export function ReportsScreen({
         }
       />
 
-      <div className="p-8 space-y-6 eq-enter">
+      <div className="p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 eq-enter">
+        {/* Operational KPI Summary Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 eq-stagger">
+          <div className="eq-card eq-card-lift p-5 min-w-0 overflow-hidden" style={{ background: G.panel }}>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="eq-data text-[10px] tracking-[0.12em] uppercase font-semibold truncate" style={{ color: C.textFaint }}>
+                {period} Incident Volume
+              </span>
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                style={{ background: G.brandSoft, color: isDark ? C.brandBright : C.brand }}
+              >
+                <Activity size={16} />
+              </span>
+            </div>
+            <div className="eq-data text-[28px] sm:text-[30px] font-bold leading-none tracking-tight" style={{ color: C.text }}>
+              {periodTotal}
+            </div>
+            <p className="eq-display text-[12px] mt-2.5 leading-snug" style={{ color: C.textSoft }}>
+              {topCategory.label} · {Math.round((topCategory.value / distTotal) * 100)}% share
+              <span aria-hidden="true"> · </span>
+              <span style={{ color: trendPct >= 0 ? C.unstable : C.stable, fontWeight: 600 }}>
+                {trendPct >= 0 ? `+${trendPct}%` : `${trendPct}%`} vs {prevRow?.period ?? "prior"}
+              </span>
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigateToRecords?.({ status: "Active", category: "All" })}
+            className="eq-focus text-left eq-card eq-card-lift p-5 min-w-0 overflow-hidden cursor-pointer group"
+            style={{ background: G.panel }}
+            title="View filed EPCR records"
+          >
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="eq-data text-[10px] tracking-[0.12em] uppercase font-semibold truncate" style={{ color: C.textFaint }}>
+                Hospital Transport Rate
+              </span>
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                style={{ background: "rgba(31,122,58,0.12)", color: C.stable }}
+              >
+                <Ambulance size={16} />
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="eq-data text-[28px] sm:text-[30px] font-bold leading-none tracking-tight" style={{ color: C.text }}>
+                {metrics.transportRatePct}%
+              </span>
+              <ChevronRight
+                size={14}
+                style={{ color: C.textFaint }}
+                className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
+              />
+            </div>
+            <p className="eq-display text-[12px] mt-2.5 leading-snug" style={{ color: C.textSoft }}>
+              {metrics.transportedCount} of {metrics.filedCount} filed EPCRs transported
+            </p>
+          </button>
+
+          <div className="eq-card eq-card-lift p-5 min-w-0 overflow-hidden" style={{ background: G.panel }}>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="eq-data text-[10px] tracking-[0.12em] uppercase font-semibold truncate" style={{ color: C.textFaint }}>
+                Avg. Scene Response
+              </span>
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                style={{ background: "rgba(192,120,24,0.12)", color: C.unstable }}
+              >
+                <Clock size={16} />
+              </span>
+            </div>
+            <div className="eq-data text-[28px] sm:text-[30px] font-bold leading-none tracking-tight" style={{ color: C.text }}>
+              {metrics.avgArrivalMinutes !== null ? `${metrics.avgArrivalMinutes} min` : "—"}
+            </div>
+            <p className="eq-display text-[12px] mt-2.5 leading-snug" style={{ color: C.textSoft }}>
+              {metrics.avgDispatchMinutes !== null ? `${metrics.avgDispatchMinutes} min dispatch` : "No dispatch stamps"}
+              <span aria-hidden="true"> · </span>
+              {metrics.timedSampleCount} timed runs
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigateToRecords?.({ severity: "Critical", status: "Active" })}
+            className="eq-focus text-left eq-card eq-card-lift p-5 min-w-0 overflow-hidden cursor-pointer group"
+            style={{ background: G.panel }}
+            title="Filter Patient Records by Critical acuity"
+          >
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="eq-data text-[10px] tracking-[0.12em] uppercase font-semibold truncate" style={{ color: C.textFaint }}>
+                High-Acuity Triage
+              </span>
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                style={{ background: "rgba(192,40,40,0.12)", color: C.critical }}
+              >
+                <ShieldAlert size={16} />
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span
+                className="eq-data text-[28px] sm:text-[30px] font-bold leading-none tracking-tight"
+                style={{ color: metrics.severity.critical > 0 ? C.critical : C.text }}
+              >
+                {metrics.severity.highAcuityCount}
+              </span>
+              <span className="eq-data text-[12px] font-semibold" style={{ color: C.textFaint }}>
+                ({metrics.severity.highAcuityPct}%)
+              </span>
+              <ChevronRight
+                size={14}
+                style={{ color: C.textFaint }}
+                className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
+              />
+            </div>
+            <p className="eq-display text-[12px] mt-2.5 leading-snug" style={{ color: C.textSoft }}>
+              {metrics.severity.critical} Critical
+              <span aria-hidden="true"> · </span>
+              {metrics.severity.unstable} Unstable
+              <span aria-hidden="true"> · </span>
+              {metrics.draftCount} Draft
+            </p>
+          </button>
+        </div>
+
+        {/* Summary Report Generator & Preview */}
+        <SectionCard
+          title="Summary Report Generator"
+          eyebrow="Filter & Preview Official EPCR Summary"
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <GhostButton icon={FileSpreadsheet} onClick={handleExportExcel}>
+                Export Excel
+              </GhostButton>
+              <PrimaryButton icon={FileText} onClick={handleGenerateSummaryReport}>
+                Generate Report
+              </PrimaryButton>
+            </div>
+          }
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-5">
+            <Field label="From Date">
+              <TextInput
+                type="date"
+                aria-label="Report start date"
+                value={repFrom}
+                onChange={(e) => setRepFrom(e.target.value)}
+              />
+            </Field>
+            <Field label="To Date">
+              <TextInput
+                type="date"
+                aria-label="Report end date"
+                value={repTo}
+                onChange={(e) => setRepTo(e.target.value)}
+              />
+            </Field>
+            <Field label="Incident Type">
+              <SelectInput
+                aria-label="Incident type filter"
+                value={repCategory}
+                onChange={(e) => setRepCategory(e.target.value)}
+              >
+                <option value="All">All Incident Types</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="Barangay">
+              <SelectInput
+                aria-label="Barangay filter"
+                value={repBarangay}
+                onChange={(e) => setRepBarangay(e.target.value)}
+              >
+                <option value="All">All Barangays</option>
+                {BARANGAYS.map((b) => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
+              </SelectInput>
+            </Field>
+          </div>
+
+          {generatedReport && (
+            <div
+              className="rounded-xl border p-4 sm:p-5 space-y-4"
+              style={{ borderColor: C.lineStrong, background: isDark ? "rgba(255,255,255,0.025)" : "#fafbf7" }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: C.line }}>
+                <div>
+                  <p className="eq-data text-[10px] uppercase tracking-[0.12em] font-semibold" style={{ color: C.textFaint }}>
+                    Report Preview
+                  </p>
+                  <h4 className="eq-display text-[14.5px] font-bold" style={{ color: C.text }}>
+                    San Pablo City CDRRMO Incident Summary ({generatedReport.items.length} Record{generatedReport.items.length === 1 ? "" : "s"})
+                  </h4>
+                </div>
+                <span className="eq-data text-[11px]" style={{ color: C.textFaint }}>
+                  Scope: {generatedReport.from || "Start"} to {generatedReport.to || "Present"} · {generatedReport.category} · {generatedReport.barangay}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
+                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Total</div>
+                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.text }}>{generatedReport.items.length}</div>
+                </div>
+                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
+                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Road Crash</div>
+                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.unstable }}>
+                    {generatedReport.items.filter((r) => r.category === "Road Crash").length}
+                  </div>
+                </div>
+                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
+                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Fire</div>
+                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.critical }}>
+                    {generatedReport.items.filter((r) => r.category === "Fire Incident").length}
+                  </div>
+                </div>
+                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
+                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Medical Aid</div>
+                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.stable }}>
+                    {generatedReport.items.filter((r) => r.category === "Medical Assistance").length}
+                  </div>
+                </div>
+              </div>
+
+              {generatedReport.items.length === 0 ? (
+                <p className="eq-display text-[13px] py-4 text-center" style={{ color: C.textFaint }}>
+                  No incidents matched the selected report filters.
+                </p>
+              ) : (
+                <div className="overflow-x-auto eq-scroll rounded-lg border" style={{ borderColor: C.line }}>
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr style={{ background: isDark ? "rgba(255,255,255,0.03)" : "#f3f6ee", borderBottom: `1px solid ${C.line}` }}>
+                        {["Incident ID", "Date", "Patient", "Barangay", "Category", "Severity", "Status"].map((h) => (
+                          <th key={h} className="eq-data py-2.5 px-3 text-[10px] uppercase tracking-wider font-semibold" style={{ color: C.textFaint }}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {generatedReport.items.slice(0, 8).map((r) => (
+                        <tr key={r.id} style={{ borderBottom: `1px solid ${C.line}` }}>
+                          <td className="py-2.5 px-3 eq-data text-[12px] font-bold" style={{ color: isDark ? C.brandBright : C.brand }}>{r.id}</td>
+                          <td className="py-2.5 px-3 eq-data text-[12px] whitespace-nowrap" style={{ color: C.textSoft }}>{fmtDate(r.date)}</td>
+                          <td className="py-2.5 px-3 eq-display text-[12.5px] font-medium" style={{ color: C.text }}>{r.name || "Unnamed patient"}</td>
+                          <td className="py-2.5 px-3 eq-display text-[12px]" style={{ color: C.textSoft }}>{r.barangay || "—"}</td>
+                          <td className="py-2.5 px-3 eq-display text-[12px]" style={{ color: C.textSoft }}>{r.category}</td>
+                          <td className="py-2.5 px-3"><Badge tone={severityTone(r.severity)}>{r.severity}</Badge></td>
+                          <td className="py-2.5 px-3"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </SectionCard>
+
         {/* Main Charts Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <motion.div
@@ -121,23 +534,17 @@ export function ReportsScreen({
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           >
             <SectionCard title="Emergency Incidents by Category" eyebrow={`${period} Statistical Breakdown`}>
-              {statsError ? (
-                <p className="eq-display text-[13px] p-6" style={{ color: C.critical }}>{statsError}</p>
-              ) : !stats ? (
-                <p className="eq-display text-[13px] p-6" style={{ color: C.textFaint }}>Loading statistics…</p>
-              ) : (
-                <SvgGroupedBarChart
-                  periodKey={period}
-                  data={chartData}
-                  series={[
-                    { dataKey: "crash", name: "Road Crash", fill: C.unstable },
-                    { dataKey: "fire", name: "Fire Incident", fill: C.critical },
-                    { dataKey: "medical", name: "Medical Assistance", fill: C.stable },
-                  ]}
-                  C={C}
-                  onBarClick={onFilterCategory}
-                />
-              )}
+              <SvgGroupedBarChart
+                periodKey={period}
+                data={chartData}
+                series={[
+                  { dataKey: "crash", name: "Road Crash", fill: C.unstable },
+                  { dataKey: "fire", name: "Fire Incident", fill: C.critical },
+                  { dataKey: "medical", name: "Medical Assistance", fill: C.stable },
+                ]}
+                C={C}
+                onBarClick={onFilterCategory}
+              />
             </SectionCard>
           </motion.div>
 
@@ -149,7 +556,7 @@ export function ReportsScreen({
           >
             <SectionCard title="Barangay Incident Frequency" eyebrow="High-Risk Hotspot Tracking">
               <div className="space-y-3.5">
-                {barangays.map((b, i) => (
+                {BY_BARANGAY.map((b, i) => (
                   <motion.div
                     key={b.barangay}
                     initial={{ opacity: 0, x: -10 }}
@@ -173,7 +580,7 @@ export function ReportsScreen({
                       <motion.div
                         className="h-full rounded-full"
                         initial={{ width: "0%" }}
-                        animate={{ width: `${(b.count / maxBarangay) * 100}%` }}
+                        animate={{ width: `${(b.count / 20) * 100}%` }}
                         transition={{ duration: 0.65, delay: 0.14 + i * 0.06, ease: [0.16, 1, 0.3, 1] }}
                         style={{
                           background: b.flag ? C.critical : C.brand,
@@ -183,26 +590,18 @@ export function ReportsScreen({
                   </motion.div>
                 ))}
 
-                {stats && barangays.length === 0 && (
-                  <p className="eq-display text-[13px]" style={{ color: C.textFaint }}>
-                    No submitted incidents in this period yet.
-                  </p>
-                )}
-
-                {hotspots.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.4, delay: 0.48, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex items-start gap-2.5 rounded-xl p-3.5 mt-2 border"
-                    style={{ background: "rgba(184,48,48,0.08)", borderColor: "rgba(184,48,48,0.2)" }}
-                  >
-                    <AlertTriangle size={15} className="mt-0.5 shrink-0" color={C.critical} />
-                    <span className="eq-display text-[12px] leading-relaxed" style={{ color: C.critical }}>
-                      <strong>Hotspot barangays:</strong> {hotspots.map((h) => `${h.barangay} (${h.count})`).join(" and ")} lead incident volume this period. Targeted traffic and safety measures recommended per PRD Section 7.5.
-                    </span>
-                  </motion.div>
-                )}
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 0.4, delay: 0.48, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex items-start gap-2.5 rounded-xl p-3.5 mt-2 border"
+                  style={{ background: "rgba(184,48,48,0.08)", borderColor: "rgba(184,48,48,0.2)" }}
+                >
+                  <AlertTriangle size={15} className="mt-0.5 shrink-0" color={C.critical} />
+                  <span className="eq-display text-[12px] leading-relaxed" style={{ color: C.critical }}>
+                    <strong>Preventive Action Threshold:</strong> San Roque and San Lucas exceed 15 incidents this period. Targeted traffic and safety measures recommended per PRD Section 7.5.
+                  </span>
+                </motion.div>
               </div>
             </SectionCard>
           </motion.div>
@@ -210,7 +609,7 @@ export function ReportsScreen({
 
         {/* Distribution overview */}
         <SectionCard title="Category Distribution" eyebrow={`Total ${periodTotal} Incidents in Period`}>
-          <div className="flex flex-col sm:flex-row items-center gap-8">
+          <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8">
             <div className="shrink-0">
               <SvgDonutChart
                 data={dist.map((d) => ({ name: d.label, value: d.value, fill: d.color }))}
@@ -256,6 +655,45 @@ export function ReportsScreen({
           </div>
         </SectionCard>
 
+        {/* Clinical Acuity */}
+        <SectionCard
+          title="Clinical Acuity"
+          eyebrow={`${metrics.filedCount} Filed EPCRs · Click a severity tier to filter records`}
+          action={<Stethoscope size={16} style={{ color: C.textFaint }} />}
+        >
+          <div className="space-y-2">
+            {[
+              { tier: "Critical" as const, count: metrics.severity.critical, color: C.critical },
+              { tier: "Unstable" as const, count: metrics.severity.unstable, color: C.unstable },
+              { tier: "Stable" as const, count: metrics.severity.stable, color: C.stable },
+            ].map((row) => {
+              const pct = metrics.filedCount ? Math.round((row.count / metrics.filedCount) * 100) : 0;
+              return (
+                <button
+                  key={row.tier}
+                  type="button"
+                  onClick={() => onNavigateToRecords?.({ severity: row.tier, status: "Active" })}
+                  className="eq-focus w-full flex items-center gap-3 rounded-xl px-2.5 py-1.5 text-left transition-colors cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
+                  title={`Filter ${row.tier} records`}
+                >
+                  <span className="eq-display text-[12.5px] w-16 font-semibold" style={{ color: row.color }}>
+                    {row.tier}
+                  </span>
+                  <div className="h-2 flex-1 rounded-full overflow-hidden" style={{ background: trackBg }}>
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{ width: `${pct}%`, background: row.color }}
+                    />
+                  </div>
+                  <span className="eq-data text-[12px] w-16 text-right" style={{ color: C.textSoft }}>
+                    <strong style={{ color: C.text }}>{row.count}</strong> · {pct}%
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </SectionCard>
+
         {/* Executive Narrative Report with Gemini AI Drafting (PRD 7.5 & 11.4) */}
         <SectionCard
           title="Executive Narrative Summary"
@@ -279,7 +717,7 @@ export function ReportsScreen({
           {aiState === "ready" && (
             <div
               className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 mb-3 text-[12.5px] border"
-              style={{ background: G.brandSoft, color: C.brand, borderColor: C.lineStrong }}
+              style={{ background: G.brandSoft, color: isDark ? C.brandBright : C.brand, borderColor: C.lineStrong }}
             >
               <Sparkles size={14} className="shrink-0" />
               <span>
@@ -296,7 +734,6 @@ export function ReportsScreen({
               if (aiState === "approved") setAiState("idle");
             }}
             rows={6}
-            placeholder="Click “Generate AI Draft” to draft a narrative from this period's statistics, or write one manually."
             className="eq-display eq-input eq-narrative-white w-full p-4 text-[13.5px] leading-relaxed resize-none rounded-xl"
             style={{ opacity: aiState === "loading" ? 0.5 : 1 }}
           />
@@ -330,7 +767,7 @@ function SvgGroupedBarChart({
   C,
   onBarClick,
 }: {
-  periodKey: ReportPeriod;
+  periodKey: string;
   data: Array<{ period: string; crash: number; fire: number; medical: number }>;
   series: Array<{ dataKey: string; name: string; fill: string }>;
   C: { line: string; textFaint: string; textSoft: string; text: string; fieldBg: string; lineStrong: string };
@@ -394,7 +831,7 @@ function SvgGroupedBarChart({
     <div style={{ position: "relative", width: "100%" }}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        style={{ width: "100%", height: H, display: "block", overflow: "visible" }}
+        style={{ width: "100%", height: "auto", maxHeight: H, display: "block", overflow: "visible" }}
         onMouseLeave={() => setHoveredGroup(null)}
       >
         <defs>
@@ -524,23 +961,20 @@ function SvgGroupedBarChart({
 
                     {/* Value readout directly above bars on hovered column */}
                     {isGroupHovered && (
-                      <motion.g
+                      <motion.text
+                        x={bX + barW / 2}
+                        y={Math.max(padT - 8, bY - 6)}
+                        textAnchor="middle"
+                        fontSize={10}
+                        fontWeight={700}
+                        fontFamily="IBM Plex Mono, ui-monospace, monospace"
+                        fill={s.fill}
                         initial={{ opacity: 0, y: 4 }}
                         animate={{ opacity: dimSeries ? 0.35 : 1, y: 0 }}
                         transition={{ duration: 0.16, ease: "easeOut" }}
                       >
-                        <text
-                          x={bX + barW / 2}
-                          y={Math.max(padT - 8, bY - 6)}
-                          textAnchor="middle"
-                          fontSize={10}
-                          fontWeight={700}
-                          fontFamily="IBM Plex Mono, ui-monospace, monospace"
-                          fill={s.fill}
-                        >
-                          {val}
-                        </text>
-                      </motion.g>
+                        {val}
+                      </motion.text>
                     )}
                   </g>
                 );
@@ -564,18 +998,18 @@ function SvgGroupedBarChart({
       </svg>
 
       {/* Floating summary tooltip */}
-      <div
-        style={{
-          position: "absolute",
-          pointerEvents: "none",
-          left: `${(tipX / W) * 100}%`,
-          top: 8,
-          transform: `translate(${tipAlign}, 0)`,
-          zIndex: 10,
-        }}
-      >
-        <AnimatePresence>
-          {activeData && (
+      <AnimatePresence>
+        {activeData && (
+          <div
+            style={{
+              position: "absolute",
+              pointerEvents: "none",
+              left: `${(tipX / W) * 100}%`,
+              top: 8,
+              transform: `translate(${tipAlign}, 0)`,
+              zIndex: 10,
+            }}
+          >
             <motion.div
               key={activeData.period}
               initial={{ opacity: 0, y: 6, scale: 0.96 }}
@@ -620,9 +1054,9 @@ function SvgGroupedBarChart({
                 ))}
               </div>
             </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Interactive series legend */}
       <div style={{ display: "flex", justifyContent: "center", gap: 18, marginTop: 10, flexWrap: "wrap" }}>
