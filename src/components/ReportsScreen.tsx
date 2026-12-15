@@ -396,144 +396,6 @@ export function ReportsScreen({
           </button>
         </div>
 
-        {/* Summary Report Generator & Preview */}
-        <SectionCard
-          title="Summary Report Generator"
-          eyebrow="Filter & Preview Official EPCR Summary"
-          action={
-            <div className="flex flex-wrap items-center gap-2">
-              <GhostButton icon={FileSpreadsheet} onClick={handleExportExcel}>
-                Export Excel
-              </GhostButton>
-              <PrimaryButton icon={FileText} onClick={handleGenerateSummaryReport}>
-                Generate Report
-              </PrimaryButton>
-            </div>
-          }
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-5">
-            <Field label="From Date">
-              <TextInput
-                type="date"
-                aria-label="Report start date"
-                value={repFrom}
-                onChange={(e) => setRepFrom(e.target.value)}
-              />
-            </Field>
-            <Field label="To Date">
-              <TextInput
-                type="date"
-                aria-label="Report end date"
-                value={repTo}
-                onChange={(e) => setRepTo(e.target.value)}
-              />
-            </Field>
-            <Field label="Incident Type">
-              <SelectInput
-                aria-label="Incident type filter"
-                value={repCategory}
-                onChange={(e) => setRepCategory(e.target.value)}
-              >
-                <option value="All">All Incident Types</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </SelectInput>
-            </Field>
-            <Field label="Barangay">
-              <SelectInput
-                aria-label="Barangay filter"
-                value={repBarangay}
-                onChange={(e) => setRepBarangay(e.target.value)}
-              >
-                <option value="All">All Barangays</option>
-                {BARANGAYS.map((b) => (
-                  <option key={b} value={b}>{b}</option>
-                ))}
-              </SelectInput>
-            </Field>
-          </div>
-
-          {generatedReport && (
-            <div
-              className="rounded-xl border p-4 sm:p-5 space-y-4"
-              style={{ borderColor: C.lineStrong, background: isDark ? "rgba(255,255,255,0.025)" : "#fafbf7" }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: C.line }}>
-                <div>
-                  <p className="eq-data text-[10px] uppercase tracking-[0.12em] font-semibold" style={{ color: C.textFaint }}>
-                    Report Preview
-                  </p>
-                  <h4 className="eq-display text-[14.5px] font-bold" style={{ color: C.text }}>
-                    San Pablo City CDRRMO Incident Summary ({generatedReport.items.length} Record{generatedReport.items.length === 1 ? "" : "s"})
-                  </h4>
-                </div>
-                <span className="eq-data text-[11px]" style={{ color: C.textFaint }}>
-                  Scope: {generatedReport.from || "Start"} to {generatedReport.to || "Present"} · {generatedReport.category} · {generatedReport.barangay}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
-                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Total</div>
-                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.text }}>{generatedReport.items.length}</div>
-                </div>
-                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
-                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Road Crash</div>
-                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.unstable }}>
-                    {generatedReport.items.filter((r) => r.category === "Road Crash").length}
-                  </div>
-                </div>
-                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
-                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Fire</div>
-                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.critical }}>
-                    {generatedReport.items.filter((r) => r.category === "Fire Incident").length}
-                  </div>
-                </div>
-                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
-                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Medical Aid</div>
-                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.stable }}>
-                    {generatedReport.items.filter((r) => r.category === "Medical Assistance").length}
-                  </div>
-                </div>
-              </div>
-
-              {generatedReport.items.length === 0 ? (
-                <p className="eq-display text-[13px] py-4 text-center" style={{ color: C.textFaint }}>
-                  No incidents matched the selected report filters.
-                </p>
-              ) : (
-                <div className="overflow-x-auto eq-scroll rounded-lg border" style={{ borderColor: C.line }}>
-                  <table className="w-full text-left">
-                    <thead>
-                      <tr style={{ background: isDark ? "rgba(255,255,255,0.03)" : "#f3f6ee", borderBottom: `1px solid ${C.line}` }}>
-                        {["Incident ID", "Date", "Patient", "Barangay", "Category", "Severity", "Status"].map((h) => (
-                          <th key={h} className="eq-data py-2.5 px-3 text-[10px] uppercase tracking-wider font-semibold" style={{ color: C.textFaint }}>
-                            {h}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {generatedReport.items.slice(0, 8).map((r) => (
-                        <tr key={r.id} style={{ borderBottom: `1px solid ${C.line}` }}>
-                          <td className="py-2.5 px-3 eq-data text-[12px] font-bold" style={{ color: isDark ? C.brandBright : C.brand }}>{r.id}</td>
-                          <td className="py-2.5 px-3 eq-data text-[12px] whitespace-nowrap" style={{ color: C.textSoft }}>{fmtDate(r.date)}</td>
-                          <td className="py-2.5 px-3 eq-display text-[12.5px] font-medium" style={{ color: C.text }}>{r.name || "Unnamed patient"}</td>
-                          <td className="py-2.5 px-3 eq-display text-[12px]" style={{ color: C.textSoft }}>{r.barangay || "—"}</td>
-                          <td className="py-2.5 px-3 eq-display text-[12px]" style={{ color: C.textSoft }}>{r.category}</td>
-                          <td className="py-2.5 px-3"><Badge tone={severityTone(r.severity)}>{r.severity}</Badge></td>
-                          <td className="py-2.5 px-3"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-        </SectionCard>
-
         {/* Main Charts Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <motion.div
@@ -709,6 +571,144 @@ export function ReportsScreen({
               );
             })}
           </div>
+        </SectionCard>
+
+        {/* Summary Report Generator & Preview */}
+        <SectionCard
+          title="Summary Report Generator"
+          eyebrow="Filter & Preview Official EPCR Summary"
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <GhostButton icon={FileSpreadsheet} onClick={handleExportExcel}>
+                Export Excel
+              </GhostButton>
+              <PrimaryButton icon={FileText} onClick={handleGenerateSummaryReport}>
+                Generate Report
+              </PrimaryButton>
+            </div>
+          }
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-5">
+            <Field label="From Date">
+              <TextInput
+                type="date"
+                aria-label="Report start date"
+                value={repFrom}
+                onChange={(e) => setRepFrom(e.target.value)}
+              />
+            </Field>
+            <Field label="To Date">
+              <TextInput
+                type="date"
+                aria-label="Report end date"
+                value={repTo}
+                onChange={(e) => setRepTo(e.target.value)}
+              />
+            </Field>
+            <Field label="Incident Type">
+              <SelectInput
+                aria-label="Incident type filter"
+                value={repCategory}
+                onChange={(e) => setRepCategory(e.target.value)}
+              >
+                <option value="All">All Incident Types</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="Barangay">
+              <SelectInput
+                aria-label="Barangay filter"
+                value={repBarangay}
+                onChange={(e) => setRepBarangay(e.target.value)}
+              >
+                <option value="All">All Barangays</option>
+                {BARANGAYS.map((b) => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
+              </SelectInput>
+            </Field>
+          </div>
+
+          {generatedReport && (
+            <div
+              className="rounded-xl border p-4 sm:p-5 space-y-4"
+              style={{ borderColor: C.lineStrong, background: isDark ? "rgba(255,255,255,0.025)" : "#fafbf7" }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: C.line }}>
+                <div>
+                  <p className="eq-data text-[10px] uppercase tracking-[0.12em] font-semibold" style={{ color: C.textFaint }}>
+                    Report Preview
+                  </p>
+                  <h4 className="eq-display text-[14.5px] font-bold" style={{ color: C.text }}>
+                    San Pablo City CDRRMO Incident Summary ({generatedReport.items.length} Record{generatedReport.items.length === 1 ? "" : "s"})
+                  </h4>
+                </div>
+                <span className="eq-data text-[11px]" style={{ color: C.textFaint }}>
+                  Scope: {generatedReport.from || "Start"} to {generatedReport.to || "Present"} · {generatedReport.category} · {generatedReport.barangay}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
+                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Total</div>
+                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.text }}>{generatedReport.items.length}</div>
+                </div>
+                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
+                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Road Crash</div>
+                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.unstable }}>
+                    {generatedReport.items.filter((r) => r.category === "Road Crash").length}
+                  </div>
+                </div>
+                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
+                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Fire</div>
+                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.critical }}>
+                    {generatedReport.items.filter((r) => r.category === "Fire Incident").length}
+                  </div>
+                </div>
+                <div className="rounded-lg p-3 border" style={{ borderColor: C.line, background: G.panel }}>
+                  <div className="eq-data text-[10px] uppercase" style={{ color: C.textFaint }}>Medical Aid</div>
+                  <div className="eq-data text-[20px] font-bold mt-0.5" style={{ color: C.stable }}>
+                    {generatedReport.items.filter((r) => r.category === "Medical Assistance").length}
+                  </div>
+                </div>
+              </div>
+
+              {generatedReport.items.length === 0 ? (
+                <p className="eq-display text-[13px] py-4 text-center" style={{ color: C.textFaint }}>
+                  No incidents matched the selected report filters.
+                </p>
+              ) : (
+                <div className="overflow-x-auto eq-scroll rounded-lg border" style={{ borderColor: C.line }}>
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr style={{ background: isDark ? "rgba(255,255,255,0.03)" : "#f3f6ee", borderBottom: `1px solid ${C.line}` }}>
+                        {["Incident ID", "Date", "Patient", "Barangay", "Category", "Severity", "Status"].map((h) => (
+                          <th key={h} className="eq-data py-2.5 px-3 text-[10px] uppercase tracking-wider font-semibold" style={{ color: C.textFaint }}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {generatedReport.items.slice(0, 8).map((r) => (
+                        <tr key={r.id} style={{ borderBottom: `1px solid ${C.line}` }}>
+                          <td className="py-2.5 px-3 eq-data text-[12px] font-bold" style={{ color: isDark ? C.brandBright : C.brand }}>{r.id}</td>
+                          <td className="py-2.5 px-3 eq-data text-[12px] whitespace-nowrap" style={{ color: C.textSoft }}>{fmtDate(r.date)}</td>
+                          <td className="py-2.5 px-3 eq-display text-[12.5px] font-medium" style={{ color: C.text }}>{r.name || "Unnamed patient"}</td>
+                          <td className="py-2.5 px-3 eq-display text-[12px]" style={{ color: C.textSoft }}>{r.barangay || "—"}</td>
+                          <td className="py-2.5 px-3 eq-display text-[12px]" style={{ color: C.textSoft }}>{r.category}</td>
+                          <td className="py-2.5 px-3"><Badge tone={severityTone(r.severity)}>{r.severity}</Badge></td>
+                          <td className="py-2.5 px-3"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </SectionCard>
 
         {/* Executive Narrative Report with Gemini AI Drafting (PRD 7.5 & 11.4) */}
