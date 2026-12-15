@@ -17,6 +17,8 @@ import {
   InjuryMarkType,
 } from "../types/epcr";
 import { Segmented } from "./Primitives";
+import texturedModelUrl from "../assets/models/textured.glb?url";
+import highresModelUrl from "../assets/models/highres.glb?url";
 
 type ModelMode = "both" | "textured" | "highres";
 
@@ -360,8 +362,9 @@ export function BodyDiagram3D({
   const [loadState, setLoadState] = useState<{
     textured: boolean;
     highres: boolean;
-    error: string;
-  }>({ textured: false, highres: false, error: "" });
+    texturedError: string;
+    highresError: string;
+  }>({ textured: false, highres: false, texturedError: "", highresError: "" });
 
   const editable = !!setMarks && !fixedSide;
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -886,7 +889,7 @@ export function BodyDiagram3D({
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
     loader.load(
-      "/textured.glb",
+      texturedModelUrl,
       (gltf) => {
         if (disposed) {
           disposeObject3D(gltf.scene);
@@ -920,15 +923,16 @@ export function BodyDiagram3D({
       },
       undefined,
       (err) => {
-        console.error("Failed to load textured.glb:", err);
+        console.error("Failed to load textured model:", err);
         if (!disposed) {
-          setLoadState((s) => ({ ...s, error: "Could not load textured.glb" }));
+          setLoadState((s) => ({ ...s, texturedError: "Textured model unavailable." }));
+          setModelMode((m) => (m === "highres" ? m : "highres"));
         }
       }
     );
 
     loader.load(
-      "/highres.glb",
+      highresModelUrl,
       (gltf) => {
         if (disposed) {
           disposeObject3D(gltf.scene);
@@ -959,9 +963,10 @@ export function BodyDiagram3D({
       },
       undefined,
       (err) => {
-        console.error("Failed to load highres.glb:", err);
+        console.error("Failed to load high-resolution model:", err);
         if (!disposed) {
-          setLoadState((s) => ({ ...s, error: "Could not load highres.glb" }));
+          setLoadState((s) => ({ ...s, highresError: "Plain model unavailable." }));
+          setModelMode("textured");
         }
       }
     );
@@ -1169,6 +1174,13 @@ export function BodyDiagram3D({
   };
 
   const modelsLoaded = loadState.textured && loadState.highres;
+  const modelsFailed = !!loadState.texturedError && !!loadState.highresError;
+  const availableModelOptions = ["Both", "Textured", "Plain"].filter((o) => {
+    if (o === "Both") return !loadState.texturedError && !loadState.highresError;
+    if (o === "Textured") return !loadState.texturedError;
+    return !loadState.highresError;
+  });
+  const modelOptions = availableModelOptions.length > 0 ? availableModelOptions : ["Textured"];
 
   return (
     <div
@@ -1187,7 +1199,7 @@ export function BodyDiagram3D({
               onChange={(v) => handleSideChange(v === "Front" ? "front" : "back")}
             />
             <Segmented
-              options={["Both", "Textured", "Plain"]}
+              options={modelOptions}
               value={
                 modelMode === "both"
                   ? "Both"
@@ -1413,7 +1425,7 @@ export function BodyDiagram3D({
           </div>
         )}
 
-        {!modelsLoaded && !loadState.error && (
+        {!loadState.textured && !loadState.highres && !modelsFailed && (
           <div
             className="pointer-events-none absolute inset-0 flex items-center justify-center eq-display text-[12px] font-medium"
             style={{ color: C.textSoft }}
@@ -1422,12 +1434,20 @@ export function BodyDiagram3D({
           </div>
         )}
 
-        {loadState.error && (
+        {modelsFailed && (
           <div
-            className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center eq-display text-[12px] font-medium"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center eq-display text-[12px] font-medium"
             style={{ color: C.critical }}
           >
-            {loadState.error}
+            <span>Could not load the 3D body models.</span>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="eq-focus rounded-lg border px-3 py-1.5 text-[11.5px] font-semibold cursor-pointer"
+              style={{ borderColor: C.lineStrong, background: C.fieldBg, color: C.text }}
+            >
+              Retry
+            </button>
           </div>
         )}
       </div>
