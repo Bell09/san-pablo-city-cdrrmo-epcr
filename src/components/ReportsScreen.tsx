@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "motion/react";
 import { Sparkles, Printer, Check, AlertTriangle, MapPin } from "lucide-react";
 import { useColors } from "./ThemeContext";
 import { UserAccount, ReportPeriod, ReportStats } from "../types/epcr";
@@ -21,6 +22,7 @@ export function ReportsScreen({
   onFilterCategory?: (category: string) => void;
 }) {
   const { C, G, isDark } = useColors();
+  const trackBg = isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)";
   const [period, setPeriod] = useState<ReportPeriod>("Monthly");
   const [stats, setStats] = useState<ReportStats | null>(null);
   const [statsError, setStatsError] = useState("");
@@ -112,32 +114,49 @@ export function ReportsScreen({
       <div className="p-8 space-y-6 eq-enter">
         {/* Main Charts Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          <div className="lg:col-span-3">
+          <motion.div
+            className="lg:col-span-3"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          >
             <SectionCard title="Emergency Incidents by Category" eyebrow={`${period} Statistical Breakdown`}>
               {statsError ? (
                 <p className="eq-display text-[13px] p-6" style={{ color: C.critical }}>{statsError}</p>
               ) : !stats ? (
                 <p className="eq-display text-[13px] p-6" style={{ color: C.textFaint }}>Loading statistics…</p>
               ) : (
-              <SvgGroupedBarChart
-                data={chartData}
-                series={[
-                  { dataKey: "crash", name: "Road Crash", fill: C.unstable },
-                  { dataKey: "fire", name: "Fire Incident", fill: C.critical },
-                  { dataKey: "medical", name: "Medical Assistance", fill: C.stable },
-                ]}
-                C={C}
-                onBarClick={onFilterCategory}
-              />
+                <SvgGroupedBarChart
+                  periodKey={period}
+                  data={chartData}
+                  series={[
+                    { dataKey: "crash", name: "Road Crash", fill: C.unstable },
+                    { dataKey: "fire", name: "Fire Incident", fill: C.critical },
+                    { dataKey: "medical", name: "Medical Assistance", fill: C.stable },
+                  ]}
+                  C={C}
+                  onBarClick={onFilterCategory}
+                />
               )}
             </SectionCard>
-          </div>
+          </motion.div>
 
-          <div className="lg:col-span-2">
+          <motion.div
+            className="lg:col-span-2"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+          >
             <SectionCard title="Barangay Incident Frequency" eyebrow="High-Risk Hotspot Tracking">
               <div className="space-y-3.5">
                 {barangays.map((b, i) => (
-                  <div key={b.barangay}>
+                  <motion.div
+                    key={b.barangay}
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.36, delay: 0.08 + i * 0.055, ease: [0.16, 1, 0.3, 1] }}
+                    className="rounded-lg px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
+                  >
                     <div className="flex items-center gap-2.5 mb-1.5">
                       <span className="eq-data text-[11px] w-5 font-bold" style={{ color: C.textFaint }}>
                         {String(i + 1).padStart(2, "0")}
@@ -150,16 +169,18 @@ export function ReportsScreen({
                         {b.count}
                       </span>
                     </div>
-                    <div className="h-2 rounded-full ml-7 overflow-hidden" style={{ background: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }}>
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
+                    <div className="h-2 rounded-full ml-7 overflow-hidden" style={{ background: trackBg }}>
+                      <motion.div
+                        className="h-full rounded-full"
+                        initial={{ width: "0%" }}
+                        animate={{ width: `${(b.count / maxBarangay) * 100}%` }}
+                        transition={{ duration: 0.65, delay: 0.14 + i * 0.06, ease: [0.16, 1, 0.3, 1] }}
                         style={{
-                          width: `${(b.count / maxBarangay) * 100}%`,
                           background: b.flag ? C.critical : C.brand,
                         }}
                       />
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
 
                 {stats && barangays.length === 0 && (
@@ -169,19 +190,22 @@ export function ReportsScreen({
                 )}
 
                 {hotspots.length > 0 && (
-                <div
-                  className="flex items-start gap-2.5 rounded-xl p-3.5 mt-2 border"
-                  style={{ background: "rgba(184,48,48,0.08)", borderColor: "rgba(184,48,48,0.2)" }}
-                >
-                  <AlertTriangle size={15} className="mt-0.5 shrink-0" color={C.critical} />
-                  <span className="eq-display text-[12px] leading-relaxed" style={{ color: C.critical }}>
-                    <strong>Hotspot barangays:</strong> {hotspots.map((h) => `${h.barangay} (${h.count})`).join(" and ")} lead incident volume this period. Targeted traffic and safety measures recommended per PRD Section 7.5.
-                  </span>
-                </div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.4, delay: 0.48, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex items-start gap-2.5 rounded-xl p-3.5 mt-2 border"
+                    style={{ background: "rgba(184,48,48,0.08)", borderColor: "rgba(184,48,48,0.2)" }}
+                  >
+                    <AlertTriangle size={15} className="mt-0.5 shrink-0" color={C.critical} />
+                    <span className="eq-display text-[12px] leading-relaxed" style={{ color: C.critical }}>
+                      <strong>Hotspot barangays:</strong> {hotspots.map((h) => `${h.barangay} (${h.count})`).join(" and ")} lead incident volume this period. Targeted traffic and safety measures recommended per PRD Section 7.5.
+                    </span>
+                  </motion.div>
                 )}
               </div>
             </SectionCard>
-          </div>
+          </motion.div>
         </div>
 
         {/* Distribution overview */}
@@ -209,7 +233,7 @@ export function ReportsScreen({
                       {item.value}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full overflow-hidden" style={{ background: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }}>
+                  <div className="h-2 rounded-full overflow-hidden" style={{ background: trackBg }}>
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{
@@ -300,11 +324,13 @@ export function ReportsScreen({
 }
 
 function SvgGroupedBarChart({
+  periodKey,
   data,
   series,
   C,
   onBarClick,
 }: {
+  periodKey: ReportPeriod;
   data: Array<{ period: string; crash: number; fire: number; medical: number }>;
   series: Array<{ dataKey: string; name: string; fill: string }>;
   C: { line: string; textFaint: string; textSoft: string; text: string; fieldBg: string; lineStrong: string };
@@ -452,15 +478,28 @@ function SvgGroupedBarChart({
                     style={{ cursor: onBarClick ? "pointer" : undefined }}
                   >
                     {bH > 0 ? (
-                      <path
+                      <motion.path
+                        key={`${periodKey}-${d.period}-${s.dataKey}`}
                         d={topRoundedBarPath(bX, bY, barW, bH, 6)}
                         fill={`url(#${uid}-grad-${si})`}
-                        opacity={barOpacity}
+                        initial={{ scaleY: 0, opacity: 0.35 }}
+                        animate={{ scaleY: 1, opacity: barOpacity }}
+                        transition={{
+                          scaleY: {
+                            duration: 0.52,
+                            delay: gi * 0.045 + si * 0.025,
+                            ease: [0.16, 1, 0.3, 1],
+                          },
+                          opacity: { duration: 0.2 },
+                        }}
                         role={onBarClick ? "button" : undefined}
                         tabIndex={onBarClick ? 0 : undefined}
                         aria-label={onBarClick ? `Filter Search & Retrieval by ${s.name} (${d.period})` : undefined}
-                        className="transition-opacity duration-200"
-                        style={{ outline: "none" }}
+                        style={{
+                          outline: "none",
+                          transformOrigin: `${bX + barW / 2}px ${baseY}px`,
+                          transformBox: "view-box",
+                        }}
                         onKeyDown={(e) => {
                           if (onBarClick && (e.key === "Enter" || e.key === " ")) {
                             e.preventDefault();
@@ -469,7 +508,7 @@ function SvgGroupedBarChart({
                         }}
                       >
                         {onBarClick && <title>{`Filter ${s.name} in Search & Retrieval`}</title>}
-                      </path>
+                      </motion.path>
                     ) : (
                       <line
                         x1={bX + 2}
@@ -485,18 +524,23 @@ function SvgGroupedBarChart({
 
                     {/* Value readout directly above bars on hovered column */}
                     {isGroupHovered && (
-                      <text
-                        x={bX + barW / 2}
-                        y={Math.max(padT - 8, bY - 6)}
-                        textAnchor="middle"
-                        fontSize={10}
-                        fontWeight={700}
-                        fontFamily="IBM Plex Mono, ui-monospace, monospace"
-                        fill={s.fill}
-                        opacity={dimSeries ? 0.35 : 1}
+                      <motion.g
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: dimSeries ? 0.35 : 1, y: 0 }}
+                        transition={{ duration: 0.16, ease: "easeOut" }}
                       >
-                        {val}
-                      </text>
+                        <text
+                          x={bX + barW / 2}
+                          y={Math.max(padT - 8, bY - 6)}
+                          textAnchor="middle"
+                          fontSize={10}
+                          fontWeight={700}
+                          fontFamily="IBM Plex Mono, ui-monospace, monospace"
+                          fill={s.fill}
+                        >
+                          {val}
+                        </text>
+                      </motion.g>
                     )}
                   </g>
                 );
@@ -520,53 +564,65 @@ function SvgGroupedBarChart({
       </svg>
 
       {/* Floating summary tooltip */}
-      {activeData && (
-        <div
-          style={{
-            position: "absolute",
-            pointerEvents: "none",
-            left: `${(tipX / W) * 100}%`,
-            top: 8,
-            transform: `translate(${tipAlign}, 0)`,
-            background: C.fieldBg,
-            border: `1px solid ${C.lineStrong}`,
-            borderRadius: 10,
-            padding: "8px 12px",
-            fontSize: 12,
-            boxShadow: "0 10px 24px rgba(0,0,0,0.18)",
-            whiteSpace: "nowrap",
-            zIndex: 10,
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 16,
-              paddingBottom: 5,
-              marginBottom: 5,
-              borderBottom: `1px solid ${C.line}`,
-            }}
-          >
-            <span style={{ fontWeight: 700, color: C.text }}>{activeData.period}</span>
-            <span style={{ fontWeight: 700, fontFamily: "IBM Plex Mono, monospace", color: C.textSoft }}>
-              {activeTotal} total
-            </span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-            {series.map((s) => (
-              <div key={s.dataKey} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: s.fill }} />
-                <span style={{ color: C.textSoft, flex: 1 }}>{s.name}</span>
-                <span style={{ fontWeight: 700, fontFamily: "IBM Plex Mono, monospace", color: C.text }}>
-                  {String((activeData as unknown as Record<string, number>)[s.dataKey])}
+      <div
+        style={{
+          position: "absolute",
+          pointerEvents: "none",
+          left: `${(tipX / W) * 100}%`,
+          top: 8,
+          transform: `translate(${tipAlign}, 0)`,
+          zIndex: 10,
+        }}
+      >
+        <AnimatePresence>
+          {activeData && (
+            <motion.div
+              key={activeData.period}
+              initial={{ opacity: 0, y: 6, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.96 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              style={{
+                background: C.fieldBg,
+                border: `1px solid ${C.lineStrong}`,
+                borderRadius: 10,
+                padding: "8px 12px",
+                fontSize: 12,
+                boxShadow: "0 10px 24px rgba(0,0,0,0.18)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 16,
+                  paddingBottom: 5,
+                  marginBottom: 5,
+                  borderBottom: `1px solid ${C.line}`,
+                }}
+              >
+                <span style={{ fontWeight: 700, color: C.text }}>{activeData.period}</span>
+                <span style={{ fontWeight: 700, fontFamily: "IBM Plex Mono, monospace", color: C.textSoft }}>
+                  {activeTotal} total
                 </span>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+              <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                {series.map((s) => (
+                  <div key={s.dataKey} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: s.fill }} />
+                    <span style={{ color: C.textSoft, flex: 1 }}>{s.name}</span>
+                    <span style={{ fontWeight: 700, fontFamily: "IBM Plex Mono, monospace", color: C.text }}>
+                      {String((activeData as unknown as Record<string, number>)[s.dataKey])}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Interactive series legend */}
       <div style={{ display: "flex", justifyContent: "center", gap: 18, marginTop: 10, flexWrap: "wrap" }}>
