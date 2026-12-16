@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Sparkles,
   Printer,
@@ -13,6 +13,7 @@ import {
   Stethoscope,
   FileSpreadsheet,
   FileText,
+  Loader2,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { motion, AnimatePresence } from "motion/react";
@@ -35,6 +36,54 @@ import {
   statusTone,
 } from "./Primitives";
 
+/** Tweens a displayed integer toward its new value for smooth live updates. */
+function AnimatedNumber({
+  value,
+  suffix = "",
+  duration = 500,
+}: {
+  value: number;
+  suffix?: string;
+  duration?: number;
+}) {
+  const [display, setDisplay] = useState(value);
+  const displayRef = useRef(value);
+
+  useEffect(() => {
+    const from = displayRef.current;
+    const to = value;
+    if (from === to) return;
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      displayRef.current = to;
+      setDisplay(to);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const next = Math.round(from + (to - from) * eased);
+      displayRef.current = next;
+      setDisplay(next);
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, duration]);
+
+  return (
+    <>
+      {display}
+      {suffix}
+    </>
+  );
+}
+
 export function ReportsScreen({
   records = [],
   toast,
@@ -56,22 +105,62 @@ export function ReportsScreen({
   const { C, G, isDark } = useColors();
   const [period, setPeriod] = useState<ReportPeriod>("Monthly");
   const [stats, setStats] = useState<ReportStats | null>(null);
+  // Which period the currently rendered stats belong to. It lags `period`
+  // while a new period loads so the previous view can stay visible.
+  const [statsPeriod, setStatsPeriod] = useState<ReportPeriod>("Monthly");
+  const [statsLoading, setStatsLoading] = useState(true);
+  const statsCacheRef = useRef<Partial<Record<ReportPeriod, ReportStats>>>({});
+  const statsReqRef = useRef(0);
 
   // Aggregates are computed in Postgres (public.report_stats); RLS scopes them to what this user may see.
   useEffect(() => {
+    const reqId = ++statsReqRef.current;
     let alive = true;
-    setStats(null);
+    const cached = statsCacheRef.current[period];
+    if (cached) {
+      setStats(cached);
+      setStatsPeriod(period);
+      setStatsLoading(false);
+      return () => {
+        alive = false;
+      };
+    }
+    setStatsLoading(true);
     fetchReportStats(period)
       .then((r) => {
-        if (alive) setStats(r);
+        if (!alive || reqId !== statsReqRef.current) return;
+        statsCacheRef.current[period] = r;
+        setStats(r);
+        setStatsPeriod(period);
+        setStatsLoading(false);
       })
       .catch(() => {
-        if (alive) setStats(null);
+        if (!alive || reqId !== statsReqRef.current) return;
+        // Keep the last successful stats visible instead of blanking the page.
+        setStatsLoading(false);
       });
     return () => {
       alive = false;
     };
   }, [period]);
+
+  // Warm the other period views in the background so switching feels instant.
+  useEffect(() => {
+    let alive = true;
+    (["Quarterly", "Yearly"] as ReportPeriod[]).forEach((p) => {
+      if (statsCacheRef.current[p]) return;
+      fetchReportStats(p)
+        .then((r) => {
+          if (alive) statsCacheRef.current[p] = r;
+        })
+        .catch(() => {
+          // Prefetch is best-effort; selecting the period will fetch it again.
+        });
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const [aiState, setAiState] = useState<"idle" | "loading" | "ready" | "approved" | "failed">("idle");
   const [approvedBy, setApprovedBy] = useState("");
@@ -186,7 +275,7 @@ export function ReportsScreen({
     medical: currentScope?.medical ?? 0,
   };
   const scopeLabel =
-    period === "Monthly" ? "This Month" : period === "Quarterly" ? "This Quarter" : "This Year";
+    statsPeriod === "Monthly" ? "This Month" : statsPeriod === "Quarterly" ? "This Quarter" : "This Year";
   const periodTotal = scopeTotals.crash + scopeTotals.fire + scopeTotals.medical;
 
   const metrics = useMemo(() => computeOperationalMetrics(records), [records]);
@@ -240,6 +329,28 @@ export function ReportsScreen({
         title="Reports & Analytics"
         right={
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <AnimatePresence initial={false}>
+              {statsLoading && (
+                <motion.span
+                  key="stats-loading"
+                  role="status"
+                  aria-live="polite"
+                  initial={{ opacity: 0, y: -4, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="eq-display inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold"
+                  style={{
+                    background: G.brandSoft,
+                    color: isDark ? C.brandBright : C.brand,
+                    border: `1px solid ${C.line}`,
+                  }}
+                >
+                  <Loader2 size={12} className="animate-spin" />
+                  Updating
+                </motion.span>
+              )}
+            </AnimatePresence>
             <div className="flex rounded-xl border overflow-hidden p-0.5" style={{ borderColor: C.lineStrong, background: C.fieldBg }}>
               {(["Monthly", "Quarterly", "Yearly"] as const).map((p) => (
                 <button
@@ -284,18 +395,27 @@ export function ReportsScreen({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           >
-            <SectionCard title="Emergency Incidents by Category" eyebrow={`${period} Statistical Breakdown`}>
-              <SvgGroupedBarChart
-                periodKey={period}
-                data={chartData}
-                series={[
-                  { dataKey: "crash", name: "Road Crash", fill: C.unstable },
-                  { dataKey: "fire", name: "Fire Incident", fill: C.critical },
-                  { dataKey: "medical", name: "Medical Assistance", fill: C.stable },
-                ]}
-                C={C}
-                onBarClick={onFilterCategory}
-              />
+            <SectionCard title="Emergency Incidents by Category" eyebrow={`${statsPeriod} Statistical Breakdown`}>
+              <div style={{ opacity: statsLoading ? 0.55 : 1, transition: "opacity 200ms ease" }}>
+                <motion.div
+                  key={statsPeriod}
+                  initial={{ opacity: 0.45 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <SvgGroupedBarChart
+                    periodKey={statsPeriod}
+                    data={chartData}
+                    series={[
+                      { dataKey: "crash", name: "Road Crash", fill: C.unstable },
+                      { dataKey: "fire", name: "Fire Incident", fill: C.critical },
+                      { dataKey: "medical", name: "Medical Assistance", fill: C.stable },
+                    ]}
+                    C={C}
+                    onBarClick={onFilterCategory}
+                  />
+                </motion.div>
+              </div>
             </SectionCard>
           </motion.div>
 
@@ -306,13 +426,17 @@ export function ReportsScreen({
             transition={{ duration: 0.4, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
           >
             <SectionCard title="Barangay Incident Frequency" eyebrow="High-Risk Hotspot Tracking">
-              <div className="space-y-3.5">
+              <div
+                className="space-y-3.5"
+                style={{ opacity: statsLoading ? 0.55 : 1, transition: "opacity 200ms ease" }}
+              >
                 {byBarangay.map((b, i) => (
                   <motion.div
                     key={b.barangay}
+                    layout
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.36, delay: 0.08 + i * 0.055, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: 0.36, delay: 0.08 + i * 0.04, ease: [0.16, 1, 0.3, 1] }}
                     className="rounded-lg px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
                   >
                     <div className="flex items-center gap-2.5 mb-1.5">
@@ -324,7 +448,7 @@ export function ReportsScreen({
                         {b.barangay}
                       </span>
                       <span className="eq-data text-[13px] font-bold" style={{ color: b.flag ? C.critical : C.textSoft }}>
-                        {b.count}
+                        <AnimatedNumber value={b.count} />
                       </span>
                     </div>
                     <div className="h-2 rounded-full ml-7 overflow-hidden" style={{ background: trackBg }}>
@@ -368,14 +492,23 @@ export function ReportsScreen({
 
         {/* Distribution overview */}
         <SectionCard title="Category Distribution" eyebrow={`Total ${periodTotal} Incidents ${scopeLabel}`}>
-          <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8">
-            <div className="shrink-0">
+          <div
+            className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8"
+            style={{ opacity: statsLoading ? 0.55 : 1, transition: "opacity 200ms ease" }}
+          >
+            <motion.div
+              key={statsPeriod}
+              className="shrink-0"
+              initial={{ opacity: 0.35, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+            >
               <SvgDonutChart
                 data={dist.map((d) => ({ name: d.label, value: d.value, fill: d.color }))}
                 C={C}
                 onSliceClick={onFilterCategory}
               />
-            </div>
+            </motion.div>
             <div className="flex-1 w-full space-y-4">
               {dist.map((item) => (
                 <div key={item.label}>
@@ -385,10 +518,10 @@ export function ReportsScreen({
                       {item.label}
                     </span>
                     <span className="eq-data text-[12px]" style={{ color: C.textFaint }}>
-                      {Math.round((item.value / distTotal) * 100)}%
+                      <AnimatedNumber value={Math.round((item.value / distTotal) * 100)} suffix="%" />
                     </span>
                     <span className="eq-data text-[15px] font-bold w-12 text-right" style={{ color: C.text }}>
-                      {item.value}
+                      <AnimatedNumber value={item.value} />
                     </span>
                   </div>
                   <div className="h-2 rounded-full overflow-hidden" style={{ background: trackBg }}>
@@ -407,7 +540,7 @@ export function ReportsScreen({
                   Total Responses {scopeLabel}
                 </span>
                 <span className="eq-data text-[22px] font-bold" style={{ color: C.text }}>
-                  {periodTotal}
+                  <AnimatedNumber value={periodTotal} duration={560} />
                 </span>
               </div>
             </div>
@@ -691,9 +824,12 @@ function SvgGroupedBarChart({
 
   if (data.length === 0) {
     return (
-      <p className="eq-display text-[13px] py-10 text-center" style={{ color: C.textFaint }}>
+      <div
+        className="eq-display text-[13px] flex items-center justify-center text-center"
+        style={{ color: C.textFaint, minHeight: 320, padding: "24px 0" }}
+      >
         No statistics available for this period.
-      </p>
+      </div>
     );
   }
 
