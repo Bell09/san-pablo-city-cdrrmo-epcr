@@ -396,25 +396,21 @@ export function ReportsScreen({
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           >
             <SectionCard title="Emergency Incidents by Category" eyebrow={`${statsPeriod} Statistical Breakdown`}>
-              <div style={{ opacity: statsLoading ? 0.55 : 1, transition: "opacity 200ms ease" }}>
-                <motion.div
-                  key={statsPeriod}
-                  initial={{ opacity: 0.45 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  <SvgGroupedBarChart
-                    periodKey={statsPeriod}
-                    data={chartData}
-                    series={[
-                      { dataKey: "crash", name: "Road Crash", fill: C.unstable },
-                      { dataKey: "fire", name: "Fire Incident", fill: C.critical },
-                      { dataKey: "medical", name: "Medical Assistance", fill: C.stable },
-                    ]}
-                    C={C}
-                    onBarClick={onFilterCategory}
-                  />
-                </motion.div>
+              <div
+                className="eq-reports-top-card-body"
+                style={{ opacity: statsLoading ? 0.55 : 1, transition: "opacity 200ms ease" }}
+              >
+                <SvgGroupedBarChart
+                  periodKey={statsPeriod}
+                  data={chartData}
+                  series={[
+                    { dataKey: "crash", name: "Road Crash", fill: C.unstable },
+                    { dataKey: "fire", name: "Fire Incident", fill: C.critical },
+                    { dataKey: "medical", name: "Medical Assistance", fill: C.stable },
+                  ]}
+                  C={C}
+                  onBarClick={onFilterCategory}
+                />
               </div>
             </SectionCard>
           </motion.div>
@@ -427,63 +423,61 @@ export function ReportsScreen({
           >
             <SectionCard title="Barangay Incident Frequency" eyebrow="High-Risk Hotspot Tracking">
               <div
-                className="space-y-3.5"
+                className="eq-reports-top-card-body"
                 style={{ opacity: statsLoading ? 0.55 : 1, transition: "opacity 200ms ease" }}
               >
-                {byBarangay.map((b, i) => (
-                  <motion.div
-                    key={b.barangay}
-                    layout
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.36, delay: 0.08 + i * 0.04, ease: [0.16, 1, 0.3, 1] }}
-                    className="rounded-lg px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
-                  >
-                    <div className="flex items-center gap-2.5 mb-1.5">
-                      <span className="eq-data text-[11px] w-5 font-bold" style={{ color: C.textFaint }}>
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                      <MapPin size={13} style={{ color: b.flag ? C.critical : C.textFaint }} className="shrink-0" />
-                      <span className="eq-display text-[13px] flex-1 font-medium" style={{ color: C.text }}>
-                        {b.barangay}
-                      </span>
-                      <span className="eq-data text-[13px] font-bold" style={{ color: b.flag ? C.critical : C.textSoft }}>
-                        <AnimatedNumber value={b.count} />
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full ml-7 overflow-hidden" style={{ background: trackBg }}>
-                      <motion.div
-                        className="h-full rounded-full"
-                        initial={{ width: "0%" }}
-                        animate={{ width: `${Math.min(100, (b.count / 20) * 100)}%` }}
-                        transition={{ duration: 0.65, delay: 0.14 + i * 0.06, ease: [0.16, 1, 0.3, 1] }}
-                        style={{
-                          background: b.flag ? C.critical : C.brand,
-                        }}
-                      />
-                    </div>
-                  </motion.div>
-                ))}
+                <div className="flex-1 min-h-0 overflow-y-auto eq-scroll space-y-3 pr-0.5">
+                  {byBarangay.map((b, i) => (
+                    <motion.div
+                      key={b.barangay}
+                      initial={{ opacity: 0, x: -10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.36, delay: 0.08 + i * 0.04, ease: [0.16, 1, 0.3, 1] }}
+                      className="rounded-lg px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
+                    >
+                      <div className="flex items-center gap-2.5 mb-1">
+                        <span className="eq-data text-[11px] w-5 font-bold" style={{ color: C.textFaint }}>
+                          {String(i + 1).padStart(2, "0")}
+                        </span>
+                        <MapPin size={13} style={{ color: b.flag ? C.critical : C.textFaint }} className="shrink-0" />
+                        <span className="eq-display text-[13px] flex-1 font-medium" style={{ color: C.text }}>
+                          {b.barangay}
+                        </span>
+                        <span className="eq-data text-[13px] font-bold" style={{ color: b.flag ? C.critical : C.textSoft }}>
+                          <AnimatedNumber value={b.count} />
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full ml-7 overflow-hidden" style={{ background: trackBg }}>
+                        <motion.div
+                          className="h-full rounded-full"
+                          initial={{ width: "0%" }}
+                          animate={{ width: `${Math.min(100, (b.count / 20) * 100)}%` }}
+                          transition={{ duration: 0.65, delay: 0.14 + i * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                          style={{
+                            background: b.flag ? C.critical : C.brand,
+                          }}
+                        />
+                      </div>
+                    </motion.div>
+                  ))}
 
-                {byBarangay.length === 0 && (
-                  <p className="eq-display text-[13px] py-6 text-center" style={{ color: C.textFaint }}>
-                    No barangay statistics available for this period.
-                  </p>
-                )}
+                  {byBarangay.length === 0 && (
+                    <p className="eq-display text-[13px] py-6 text-center" style={{ color: C.textFaint }}>
+                      No barangay statistics available for this period.
+                    </p>
+                  )}
+                </div>
 
                 {hotspots.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.4, delay: 0.48, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex items-start gap-2.5 rounded-xl p-3.5 mt-2 border"
+                  <div
+                    className="shrink-0 flex items-start gap-2.5 rounded-xl p-3 mt-3 border"
                     style={{ background: "rgba(184,48,48,0.08)", borderColor: "rgba(184,48,48,0.2)" }}
                   >
                     <AlertTriangle size={15} className="mt-0.5 shrink-0" color={C.critical} />
-                    <span className="eq-display text-[12px] leading-relaxed" style={{ color: C.critical }}>
+                    <span className="eq-display text-[12px] leading-snug" style={{ color: C.critical }}>
                       <strong>Preventive Action Threshold:</strong> {hotspots.map((h) => `${h.barangay} (${h.count})`).join(" and ")} lead incident volume this period. Targeted traffic and safety measures recommended per PRD Section 7.5.
                     </span>
-                  </motion.div>
+                  </div>
                 )}
               </div>
             </SectionCard>
@@ -496,19 +490,13 @@ export function ReportsScreen({
             className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8"
             style={{ opacity: statsLoading ? 0.55 : 1, transition: "opacity 200ms ease" }}
           >
-            <motion.div
-              key={statsPeriod}
-              className="shrink-0"
-              initial={{ opacity: 0.35, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-            >
+            <div className="shrink-0">
               <SvgDonutChart
                 data={dist.map((d) => ({ name: d.label, value: d.value, fill: d.color }))}
                 C={C}
                 onSliceClick={onFilterCategory}
               />
-            </motion.div>
+            </div>
             <div className="flex-1 w-full space-y-4">
               {dist.map((item) => (
                 <div key={item.label}>
@@ -825,7 +813,7 @@ function SvgGroupedBarChart({
   if (data.length === 0) {
     return (
       <div
-        className="eq-display text-[13px] flex items-center justify-center text-center"
+        className="eq-reports-chart-empty eq-display text-[13px] flex items-center justify-center text-center"
         style={{ color: C.textFaint, minHeight: 320, padding: "24px 0" }}
       >
         No statistics available for this period.
@@ -885,8 +873,9 @@ function SvgGroupedBarChart({
   const tipAlign = placeLeft ? "-100%" : "0%";
 
   return (
-    <div style={{ position: "relative", width: "100%" }}>
+    <div className="eq-reports-chart-root" style={{ position: "relative", width: "100%", display: "flex", flexDirection: "column" }}>
       <svg
+        className="eq-reports-bar-svg"
         viewBox={`0 0 ${W} ${H}`}
         style={{ width: "100%", height: "auto", maxHeight: H, display: "block", overflow: "visible" }}
         onMouseLeave={() => setHoveredGroup(null)}
@@ -1116,7 +1105,7 @@ function SvgGroupedBarChart({
       </AnimatePresence>
 
       {/* Interactive series legend */}
-      <div style={{ display: "flex", justifyContent: "center", gap: 18, marginTop: 10, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", justifyContent: "center", gap: 18, marginTop: 10, flexWrap: "wrap", flexShrink: 0 }}>
         {series.map((s) => {
           const isDimmed = hoveredSeries !== null && hoveredSeries !== s.dataKey;
           return (
