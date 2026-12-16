@@ -176,22 +176,25 @@ export function ReportsScreen({
   const chartData = stats?.series ?? [];
   const byBarangay = stats?.barangays ?? [];
   const hotspots = byBarangay.filter((b) => b.flag);
-  const totals = chartData.reduce(
-    (a, d) => ({
-      crash: a.crash + d.crash,
-      fire: a.fire + d.fire,
-      medical: a.medical + d.medical,
-    }),
-    { crash: 0, fire: 0, medical: 0 }
-  );
-  const periodTotal = totals.crash + totals.fire + totals.medical;
+
+  // Category Distribution reflects the current month/quarter/year (the latest
+  // bucket in the trend series), while the bar chart shows the 6-bucket trend.
+  const currentScope = chartData[chartData.length - 1];
+  const scopeTotals = {
+    crash: currentScope?.crash ?? 0,
+    fire: currentScope?.fire ?? 0,
+    medical: currentScope?.medical ?? 0,
+  };
+  const scopeLabel =
+    period === "Monthly" ? "This Month" : period === "Quarterly" ? "This Quarter" : "This Year";
+  const periodTotal = scopeTotals.crash + scopeTotals.fire + scopeTotals.medical;
 
   const metrics = useMemo(() => computeOperationalMetrics(records), [records]);
 
   const dist = [
-    { label: "Road Crash", value: totals.crash, color: C.unstable },
-    { label: "Fire Incident", value: totals.fire, color: C.critical },
-    { label: "Medical Assistance", value: totals.medical, color: C.stable },
+    { label: "Road Crash", value: scopeTotals.crash, color: C.unstable },
+    { label: "Fire Incident", value: scopeTotals.fire, color: C.critical },
+    { label: "Medical Assistance", value: scopeTotals.medical, color: C.stable },
   ];
   const distTotal = dist.reduce((s, d) => s + d.value, 0) || 1;
 
@@ -364,7 +367,7 @@ export function ReportsScreen({
         </div>
 
         {/* Distribution overview */}
-        <SectionCard title="Category Distribution" eyebrow={`Total ${periodTotal} Incidents in Period`}>
+        <SectionCard title="Category Distribution" eyebrow={`Total ${periodTotal} Incidents ${scopeLabel}`}>
           <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8">
             <div className="shrink-0">
               <SvgDonutChart
@@ -401,7 +404,7 @@ export function ReportsScreen({
               ))}
               <div className="pt-3 flex items-center justify-between border-t" style={{ borderColor: C.line }}>
                 <span className="eq-display text-[13px] font-medium" style={{ color: C.textSoft }}>
-                  Total Responses in Selected Scope
+                  Total Responses {scopeLabel}
                 </span>
                 <span className="eq-data text-[22px] font-bold" style={{ color: C.text }}>
                   {periodTotal}
