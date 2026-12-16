@@ -36,6 +36,27 @@ import {
   statusTone,
 } from "./Primitives";
 
+/** Date range (Manila time) for the current month, quarter, or year. */
+function currentPeriodRange(period: ReportPeriod): { start: string; end: string } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "numeric",
+  }).formatToParts(new Date());
+  const year = Number(parts.find((p) => p.type === "year")?.value ?? "0");
+  const month = Number(parts.find((p) => p.type === "month")?.value ?? "1");
+  const startMonth =
+    period === "Yearly" ? 1 : period === "Quarterly" ? Math.floor((month - 1) / 3) * 3 + 1 : month;
+  const spanMonths = period === "Yearly" ? 12 : period === "Quarterly" ? 3 : 1;
+  const endIndex = startMonth - 1 + spanMonths;
+  const endYear = year + Math.floor(endIndex / 12);
+  const endMonth = (endIndex % 12) + 1;
+  return {
+    start: `${year}-${String(startMonth).padStart(2, "0")}-01`,
+    end: `${endYear}-${String(endMonth).padStart(2, "0")}-01`,
+  };
+}
+
 /** Tweens a displayed integer toward its new value for smooth live updates. */
 function AnimatedNumber({
   value,
@@ -263,7 +284,23 @@ export function ReportsScreen({
   };
 
   const chartData = stats?.series ?? [];
-  const byBarangay = stats?.barangays ?? [];
+
+  // Barangay frequency follows the same current month/quarter/year scope as
+  // Category Distribution instead of the entire 6-bucket backend window.
+  const byBarangay = useMemo(() => {
+    const { start, end } = currentPeriodRange(statsPeriod);
+    const counts = new Map<string, number>();
+    for (const r of records) {
+      if (r.status === "Draft") continue;
+      if (!r.date || r.date < start || r.date >= end) continue;
+      const name = r.barangay?.trim() || "Unspecified";
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return Array.from(counts, ([barangay, count]) => ({ barangay, count }))
+      .sort((a, b) => b.count - a.count || a.barangay.localeCompare(b.barangay))
+      .slice(0, 6)
+      .map((b, i) => ({ ...b, flag: i < 2 }));
+  }, [records, statsPeriod]);
   const hotspots = byBarangay.filter((b) => b.flag);
 
   // Category Distribution reflects the current month/quarter/year (the latest
@@ -426,10 +463,11 @@ export function ReportsScreen({
                 className="eq-reports-top-card-body"
                 style={{ opacity: statsLoading ? 0.55 : 1, transition: "opacity 200ms ease" }}
               >
-                <div className="flex-1 min-h-0 overflow-y-auto eq-scroll space-y-3 pr-0.5">
+                <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden eq-scroll space-y-3 pr-0.5">
                   {byBarangay.map((b, i) => (
                     <motion.div
                       key={b.barangay}
+                      layout
                       initial={{ opacity: 0, x: -10 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ duration: 0.36, delay: 0.08 + i * 0.04, ease: [0.16, 1, 0.3, 1] }}
