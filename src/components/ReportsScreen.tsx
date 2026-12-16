@@ -10,12 +10,7 @@ import {
   Check,
   AlertTriangle,
   MapPin,
-  Activity,
-  Ambulance,
-  Clock,
-  ShieldAlert,
   Stethoscope,
-  ChevronRight,
   FileSpreadsheet,
   FileText,
 } from "lucide-react";
@@ -191,12 +186,6 @@ export function ReportsScreen({
   );
   const periodTotal = totals.crash + totals.fire + totals.medical;
 
-  const latestRow = chartData[chartData.length - 1];
-  const prevRow = chartData[chartData.length - 2];
-  const latestSum = latestRow ? latestRow.crash + latestRow.fire + latestRow.medical : 0;
-  const prevSum = prevRow ? prevRow.crash + prevRow.fire + prevRow.medical : 0;
-  const trendPct = prevSum > 0 ? Math.round(((latestSum - prevSum) / prevSum) * 100) : 0;
-
   const metrics = useMemo(() => computeOperationalMetrics(records), [records]);
 
   const dist = [
@@ -205,7 +194,6 @@ export function ReportsScreen({
     { label: "Medical Assistance", value: totals.medical, color: C.stable },
   ];
   const distTotal = dist.reduce((s, d) => s + d.value, 0) || 1;
-  const topCategory = [...dist].sort((a, b) => b.value - a.value)[0];
 
   const handleGenerateNarrative = async () => {
     setAiState("loading");
@@ -285,131 +273,6 @@ export function ReportsScreen({
       />
 
       <div className="p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 eq-enter">
-        {/* Operational KPI Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 eq-stagger">
-          <div className="eq-card eq-card-lift p-5 min-w-0 overflow-hidden" style={{ background: G.panel }}>
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="eq-data text-[10px] tracking-[0.12em] uppercase font-semibold truncate" style={{ color: C.textFaint }}>
-                {period} Incident Volume
-              </span>
-              <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
-                style={{ background: G.brandSoft, color: isDark ? C.brandBright : C.brand }}
-              >
-                <Activity size={16} />
-              </span>
-            </div>
-            <div className="eq-data text-[28px] sm:text-[30px] font-bold leading-none tracking-tight" style={{ color: C.text }}>
-              {periodTotal}
-            </div>
-            <p className="eq-display text-[12px] mt-2.5 leading-snug" style={{ color: C.textSoft }}>
-              {topCategory.label} · {Math.round((topCategory.value / distTotal) * 100)}% share
-              <span aria-hidden="true"> · </span>
-              <span style={{ color: trendPct >= 0 ? C.unstable : C.stable, fontWeight: 600 }}>
-                {trendPct >= 0 ? `+${trendPct}%` : `${trendPct}%`} vs {prevRow?.period ?? "prior"}
-              </span>
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigateToRecords?.({ status: "Active", category: "All" })}
-            className="eq-focus text-left eq-card eq-card-lift p-5 min-w-0 overflow-hidden cursor-pointer group"
-            style={{ background: G.panel }}
-            title="View filed EPCR records"
-          >
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="eq-data text-[10px] tracking-[0.12em] uppercase font-semibold truncate" style={{ color: C.textFaint }}>
-                Hospital Transport Rate
-              </span>
-              <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
-                style={{ background: "rgba(31,122,58,0.12)", color: C.stable }}
-              >
-                <Ambulance size={16} />
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="eq-data text-[28px] sm:text-[30px] font-bold leading-none tracking-tight" style={{ color: C.text }}>
-                {metrics.transportRatePct}%
-              </span>
-              <ChevronRight
-                size={14}
-                style={{ color: C.textFaint }}
-                className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
-              />
-            </div>
-            <p className="eq-display text-[12px] mt-2.5 leading-snug" style={{ color: C.textSoft }}>
-              {metrics.transportedCount} of {metrics.filedCount} filed EPCRs transported
-            </p>
-          </button>
-
-          <div className="eq-card eq-card-lift p-5 min-w-0 overflow-hidden" style={{ background: G.panel }}>
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="eq-data text-[10px] tracking-[0.12em] uppercase font-semibold truncate" style={{ color: C.textFaint }}>
-                Avg. Scene Response
-              </span>
-              <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
-                style={{ background: "rgba(192,120,24,0.12)", color: C.unstable }}
-              >
-                <Clock size={16} />
-              </span>
-            </div>
-            <div className="eq-data text-[28px] sm:text-[30px] font-bold leading-none tracking-tight" style={{ color: C.text }}>
-              {metrics.avgArrivalMinutes !== null ? `${metrics.avgArrivalMinutes} min` : "—"}
-            </div>
-            <p className="eq-display text-[12px] mt-2.5 leading-snug" style={{ color: C.textSoft }}>
-              {metrics.avgDispatchMinutes !== null ? `${metrics.avgDispatchMinutes} min dispatch` : "No dispatch stamps"}
-              <span aria-hidden="true"> · </span>
-              {metrics.timedSampleCount} timed runs
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigateToRecords?.({ severity: "Critical", status: "Active" })}
-            className="eq-focus text-left eq-card eq-card-lift p-5 min-w-0 overflow-hidden cursor-pointer group"
-            style={{ background: G.panel }}
-            title="Filter Patient Records by Critical acuity"
-          >
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="eq-data text-[10px] tracking-[0.12em] uppercase font-semibold truncate" style={{ color: C.textFaint }}>
-                High-Acuity Triage
-              </span>
-              <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
-                style={{ background: "rgba(192,40,40,0.12)", color: C.critical }}
-              >
-                <ShieldAlert size={16} />
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span
-                className="eq-data text-[28px] sm:text-[30px] font-bold leading-none tracking-tight"
-                style={{ color: metrics.severity.critical > 0 ? C.critical : C.text }}
-              >
-                {metrics.severity.highAcuityCount}
-              </span>
-              <span className="eq-data text-[12px] font-semibold" style={{ color: C.textFaint }}>
-                ({metrics.severity.highAcuityPct}%)
-              </span>
-              <ChevronRight
-                size={14}
-                style={{ color: C.textFaint }}
-                className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
-              />
-            </div>
-            <p className="eq-display text-[12px] mt-2.5 leading-snug" style={{ color: C.textSoft }}>
-              {metrics.severity.critical} Critical
-              <span aria-hidden="true"> · </span>
-              {metrics.severity.unstable} Unstable
-              <span aria-hidden="true"> · </span>
-              {metrics.draftCount} Draft
-            </p>
-          </button>
-        </div>
-
         {/* Main Charts Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <motion.div
