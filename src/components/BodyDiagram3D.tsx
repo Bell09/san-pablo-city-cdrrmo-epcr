@@ -345,15 +345,24 @@ export function BodyDiagram3D({
   marks,
   setMarks,
   fixedSide,
+  activeType: controlledType,
+  onSelectType,
 }: {
   marks: InjuryMark[];
   setMarks?: (m: InjuryMark[]) => void;
   fixedSide?: "front" | "back";
+  activeType?: InjuryMarkType;
+  onSelectType?: (type: InjuryMarkType) => void;
 }) {
   const { C, isDark } = useColors();
   const [side, setSide] = useState<"front" | "back">(fixedSide ?? "front");
   const [modelMode, setModelMode] = useState<ModelMode>(fixedSide ? "textured" : "both");
-  const [activeType, setActiveType] = useState<InjuryMarkType>("burn");
+  const [internalType, setInternalType] = useState<InjuryMarkType>("burn");
+  const activeType = controlledType ?? internalType;
+  const setActiveType = (t: InjuryMarkType) => {
+    if (controlledType === undefined) setInternalType(t);
+    onSelectType?.(t);
+  };
   const [burnDegree, setBurnDegree] = useState<BurnDegree>(2);
   const [markSize, setMarkSize] = useState<InjuryMarkSize>("md");
   const [selectedMarkId, setSelectedMarkId] = useState<number | null>(null);
@@ -374,6 +383,9 @@ export function BodyDiagram3D({
 
   const setMarksRef = useRef(setMarks);
   setMarksRef.current = setMarks;
+
+  const onSelectTypeRef = useRef(onSelectType);
+  onSelectTypeRef.current = onSelectType;
 
   const editableRef = useRef(editable);
   editableRef.current = editable;
@@ -1063,6 +1075,7 @@ export function BodyDiagram3D({
       };
 
       setMarksRef.current([...marksRef.current, newMark]);
+      onSelectTypeRef.current?.(activeTypeRef.current);
       setSelectedMarkId(newMark.id);
       setIsZoomed(true);
       setSide(hitSide);
@@ -1220,6 +1233,7 @@ export function BodyDiagram3D({
                 {(Object.keys(INJURY_META) as InjuryMarkType[]).map((t) => {
                   const meta = INJURY_META[t];
                   const active = activeType === t;
+                  const chipFg = isDark && t === "bruise" ? "#a78bfa" : meta.color;
                   return (
                     <button
                       key={t}
@@ -1227,9 +1241,9 @@ export function BodyDiagram3D({
                       onClick={() => setActiveType(t)}
                       className="eq-display eq-focus inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold border transition-all cursor-pointer"
                       style={{
-                        borderColor: active ? meta.color : C.line,
-                        background: active ? `${meta.color}18` : "transparent",
-                        color: active ? meta.color : C.textSoft,
+                        borderColor: active ? chipFg : C.line,
+                        background: active ? `${chipFg}20` : "transparent",
+                        color: active ? chipFg : C.textSoft,
                       }}
                     >
                       <span

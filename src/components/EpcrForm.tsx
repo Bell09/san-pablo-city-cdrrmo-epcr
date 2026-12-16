@@ -31,7 +31,7 @@ import {
   WAIVER_TEXT,
   CERT_TEXT,
 } from "../constants/cdrrmo";
-import { EpcrRecord, UserAccount } from "../types/epcr";
+import { EpcrRecord, InjuryMarkType, UserAccount } from "../types/epcr";
 import { blankEpcr, ageFromDob, nowLocalInput, fmtStamp } from "../utils/epcr";
 import { TopBar } from "./Shell";
 import {
@@ -72,6 +72,7 @@ export function EpcrForm({
   const { C, G, isDark } = useColors();
   const [step, setStep] = useState(0);
   const [f, setF] = useState<EpcrRecord>(() => initial ?? blankEpcr(user, nextControlNo));
+  const [bodyInjuryType, setBodyInjuryType] = useState<InjuryMarkType>("burn");
   const [errors, setErrors] = useState<Array<{ step: number; msg: string }>>([]);
   const [autoSavedAt, setAutoSavedAt] = useState<string>("");
   const baselineRef = useRef<string>(JSON.stringify(f));
@@ -103,6 +104,33 @@ export function EpcrForm({
       ...p,
       [k]: p[k].includes(v) ? p[k].filter((x) => x !== v) : [...p[k], v],
     }));
+
+  const syncDcapFromBodyType = (type: InjuryMarkType) => {
+    setBodyInjuryType(type);
+    const dcapMatch: Partial<Record<InjuryMarkType, string>> = {
+      burn: "Burns",
+      laceration: "Laceration",
+    };
+    const item = dcapMatch[type];
+    if (!item) return;
+    setF((p) => (p.dcap.includes(item) ? p : { ...p, dcap: [...p.dcap, item] }));
+  };
+
+  const toggleDcap = (item: string) => {
+    const turningOn = !f.dcap.includes(item);
+    toggleArr("dcap", item);
+    if (turningOn) {
+      const dcapToBody: Record<string, InjuryMarkType> = {
+        Burns: "burn",
+        Laceration: "laceration",
+        Abrasions: "abrasion",
+        Contusions: "bruise",
+        Deformities: "fracture",
+      };
+      const nextType = dcapToBody[item];
+      if (nextType) setBodyInjuryType(nextType);
+    }
+  };
 
   const refused = f.disposition === "Refused Assessment / Care / Transport";
 
@@ -574,7 +602,7 @@ export function EpcrForm({
                   <SubLabel>DCAP-BTLS Trauma Findings</SubLabel>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
                     {DCAP_ITEMS.map((d) => (
-                      <Toggle key={d} label={d} active={f.dcap.includes(d)} onClick={() => toggleArr("dcap", d)} />
+                      <Toggle key={d} label={d} active={f.dcap.includes(d)} onClick={() => toggleDcap(d)} />
                     ))}
                   </div>
                 </div>
@@ -597,7 +625,12 @@ export function EpcrForm({
               <div className="shrink-0 w-full lg:w-auto flex justify-center border-t lg:border-t-0 lg:border-l pt-6 lg:pt-0 lg:pl-10" style={{ borderColor: C.line }}>
                 <div className="w-full max-w-[360px]">
                   <SubLabel>Interactive Body Diagram</SubLabel>
-                  <BodyDiagram marks={f.marks} setMarks={(m) => set("marks", m)} />
+                  <BodyDiagram
+                    marks={f.marks}
+                    setMarks={(m) => set("marks", m)}
+                    activeType={bodyInjuryType}
+                    onSelectType={syncDcapFromBodyType}
+                  />
                 </div>
               </div>
             </div>
