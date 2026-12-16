@@ -29,7 +29,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
 function toPlainText(value: string): string {
-  return value.replace(/^#{1,6}\\s*/gm, "").replace(/\\*\\*(.*?)\\*\\*/g, "$1").replace(/^[ \\t]*[-*•][ \\t]+/gm, "").replace(/\\n{3,}/g, "\\n\\n").trim();
+  return value.replace(/^#{1,6}\s*/gm, "").replace(/\*\*(.*?)\*\*/g, "$1").replace(/^[ \t]*[-*•][ \t]+/gm, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 class GeminiError extends Error {
@@ -124,17 +124,17 @@ Deno.serve(async (req) => {
     });
   }
 
-  const summary = "Reporting window: last 6 " + unit + " (" + period + " view)\\n" +
-    "Total emergency incidents logged: " + t.all + "\\n" +
-    "- Road crash incidents: " + t.crash + " (" + pct(t.crash, t.all) + "%)\\n" +
-    "- Fire incidents: " + t.fire + " (" + pct(t.fire, t.all) + "%)\\n" +
-    "- Medical assistance calls: " + t.medical + " (" + pct(t.medical, t.all) + "%)\\n" +
-    "Patient acuity:\\n" +
-    "- Stable: " + sev.stable + " (" + pct(sev.stable, t.all) + "%)\\n" +
-    "- Unstable: " + sev.unstable + " (" + pct(sev.unstable, t.all) + "%)\\n" +
-    "- Critical: " + sev.critical + " (" + pct(sev.critical, t.all) + "%)\\n" +
-    "Incident volume by barangay:\\n" +
-    (top.map((b) => "- " + b.barangay + ": " + b.count + " incidents" + (b.flag ? " [HOTSPOT]" : "")).join("\\n") || "None recorded");
+  const summary = "Reporting window: last 6 " + unit + " (" + period + " view)\n" +
+    "Total emergency incidents logged: " + t.all + "\n" +
+    "- Road crash incidents: " + t.crash + " (" + pct(t.crash, t.all) + "%)\n" +
+    "- Fire incidents: " + t.fire + " (" + pct(t.fire, t.all) + "%)\n" +
+    "- Medical assistance calls: " + t.medical + " (" + pct(t.medical, t.all) + "%)\n" +
+    "Patient acuity:\n" +
+    "- Stable: " + sev.stable + " (" + pct(sev.stable, t.all) + "%)\n" +
+    "- Unstable: " + sev.unstable + " (" + pct(sev.unstable, t.all) + "%)\n" +
+    "- Critical: " + sev.critical + " (" + pct(sev.critical, t.all) + "%)\n" +
+    "Incident volume by barangay:\n" +
+    (top.map((b) => "- " + b.barangay + ": " + b.count + " incidents" + (b.flag ? " [HOTSPOT]" : "")).join("\n") || "None recorded");
 
   const fallback = () => "During this " + period.toLowerCase() + " reporting window (last 6 " + unit + "), San Pablo City CDRRMO recorded " + t.all + " emergency incidents: " +
     t.medical + " medical assistance calls, " + t.crash + " road crashes, and " + t.fire + " fire incidents. " +
@@ -151,13 +151,13 @@ Deno.serve(async (req) => {
   if (!GEMINI_API_KEY) {
     warning = "GEMINI_API_KEY is not configured; showing a template summary.";
   } else {
-    const prompt = "You are the reporting analyst for San Pablo City CDRRMO.\\n" +
-      "Write exactly two short paragraphs of professional plain text, with no headings, bullets, markdown, or invented details.\\n\\n" +
-      "Use only these verified aggregate statistics:\\n" + summary + "\\n\\n" +
-      "Requirements:\\n" +
-      "1. Highlight the leading incident type, patient acuity distribution, and barangays marked [HOTSPOT]. If none are marked, state that no barangay stands out as a hotspot.\\n" +
-      "2. Recommend one or two practical preventive measures relevant to the incident types and locations shown.\\n" +
-      "3. Do not invent numbers, dates, names, trends, or comparisons with other periods.\\n" +
+    const prompt = "You are the reporting analyst for San Pablo City CDRRMO.\n" +
+      "Write exactly two short paragraphs of professional plain text, with no headings, bullets, markdown, or invented details.\n\n" +
+      "Use only these verified aggregate statistics:\n" + summary + "\n\n" +
+      "Requirements:\n" +
+      "1. Highlight the leading incident type, patient acuity distribution, and barangays marked [HOTSPOT]. If none are marked, state that no barangay stands out as a hotspot.\n" +
+      "2. Recommend one or two practical preventive measures relevant to the incident types and locations shown.\n" +
+      "3. Do not invent numbers, dates, names, trends, or comparisons with other periods.\n" +
       "4. End with one concise operational status sentence.";
     try {
       const result = await generateWithRetry(prompt);
