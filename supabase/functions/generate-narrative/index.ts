@@ -86,22 +86,47 @@ Guidelines:
 3. Suggest 1-2 realistic, practical public safety preventive measures (e.g., road safety enforcement, fire prevention inspection, community health triage).
 4. Do not invent any numbers, names, or false claims. Base facts solely on the data provided.
 5. End with a concise status statement.`;
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-        },
-      );
-      if (!res.ok) throw new Error(`Gemini responded ${res.status}`);
-      const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("").trim();
-      if (!text) throw new Error("Empty response from Gemini");
-      narrative = text;
-      source = MODEL;
-    } catch (e) {
-      warning = e instanceof Error ? e.message : String(e);
+      let lastError = "Gemini request failed.";
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 20000);
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.3, maxOutputTokens: 700 },
+              }),
+              signal: controller.signal,
+            },
+          );
+          if (!res.ok) {
+            const detail = await res.text().catch(() => "");
+            throw new Error(`Gemini API returned HTTP ${res.status}${detail ? `: ${detail.slice(0, 240)}` : ""}`);
+          }
+          const data = await res.json();
+          const generated = data?.candidates?.[0]?.content?.parts
+            ?.map((part: { text?: string }) => part.text ?? "")
+            .join("")
+            .trim();
+          if (!generated) throw new Error("Gemini returned no text. The response may have been blocked or incomplete.");
+          narrative = generated;
+          source = MODEL;
+          lastError = "";
+          break;
+        } catch (e) {
+          lastError = e instanceof Error
+            ? (e.name === "AbortError" ? "Gemini request timed out after 20 seconds." : e.message)
+            : String(e);
+          if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+      if (lastError) warning = `${lastError} Tried 3 times; showing the statistics-based template instead.`;
     }
   }
   if (!narrative) narrative = fallback();
